@@ -12,7 +12,35 @@ re-check the patch against the new release.
 | `airlog_chew_patch.py` | `/home/lava/klipper/klippy/extras/ace.py` | Air-Print Detection missed a real tangle on 2026-10-12. T3's chew ramp peaked at 10591, 5-7x its own normal level, but upstream pauses only at 25000. The other heads legitimately reach 21-31k, so that number can't just be lowered. The patch adds a per-head relative rule: 2 consecutive counted windows (fast, or with varying speed) at >= 3.1x the head's learned baseline and >= 4000. Replayed on that print it fires on T3 at 12:13:49 and nowhere else. On the slow 2026-10-13 Shield print, the 10-12 version left T0-T2 unarmed; the varying-speed path (added 2026-10-13) arms all four with no false fires (`test_airlog_chew_patch.py`, fixtures in `testdata/`). It cannot see a head blocked by a fragment, or a break anchored inside the ACE: only a per-head motion sensor can. Since 2026-10-14 each head keeps one baseline per speed band (<4, 4-10, >=10 mm/s vel_max), so speeding up is no longer read as resistance. That cut the replayed 10-14 Logo Shield pauses from 9 to 3 and kept the 10-12 catch. Knobs are optional `[ace]` options (`airlog_chew_rel_ratio`, `_rel_floor`, `_warmup`, `_alpha`, `_vmax_min`, `_vary_min`, `_band_lo`, `_band_hi`, `_max_gap`); `airlog_chew_rel_ratio: 0` restores upstream behaviour. Klipper only loads it on a restart. Added 2026-10-12, pending an upstream issue. |
 | `swap_park_patch.py` | same `app.js` | In multi mode, a dashboard swap (loading a slot into a toolhead that holds the other ACE's filament) unloads with `RETRACT_LENGTH=<swap_retract_length>` (900 mm here; per-slot > per-ACE > global, as in the firmware's `ACE_SWAP_HEAD`) instead of a full 1950 mm rewind. The old filament stays parked just past the splitter, so switching back is quick. Plain Unload buttons and head mode are unchanged. Added 2026-10-04. |
 
-## Current printer state (2026-10-11)
+## Current printer state (2026-12-18)
+
+decay71 **v2.00** (`2.00+fc2142e0`, installed 2026-12-18 ~08:07 UTC from
+`multiace-v2.00.tar.gz`, sha256 `afe4d888…7c3e`). U1 base firmware `2.0.0-paxx12-23`.
+All four nozzles have been 0.4 **high_flow** since 2026-12-08.
+
+- **Web overlays:** both re-applied and `--check` reports `patched`. `app.js` md5 is upstream
+  `f2b3ba5e…` and with both overlays `52f10a74…`.
+- **`airlog_chew_patch` is NOT applied on v2.00.** Its `--check` reports `unknown` against v2.00,
+  because upstream changed the chew code. It was dropped rather than forced.
+  - Upstream v2.00 uses a fixed `AIRLOG_CHEW_DELTA = 25000` with 2 windows. That is below the
+    resting coil deltas these HF nozzles produce: T3 sat at 21-29k in the 12-17 prints.
+  - decay71 says Air-Print Detection should be **off** with high-flow nozzles (issues #236 and
+    #258).
+  - To bring the relative rule back, port the patch to v2.00 and re-test it with the fixtures.
+- **The merge dropped options v2.00 still reads.** The installer's `ace.cfg` merge listed
+  `ace_device_count`, `baud` and `v2_order` as "orphan (not in new default)" and **removed** them,
+  even though v2.00 still reads all three. The default `ace_device_count` is 1. These were
+  re-added under `[ace]` by hand (`ace_device_count: 2`, `baud: 115200`, `v2_order: first`), with
+  a backup at `extended/ace.cfg.pre-orphan-restore`.
+  - **After every upgrade, grep the install log for `orphan` and check each one against the new
+    `ace.py`.**
+- **Backup:** pre-upgrade files are in
+  `/userdata/multiace-backups/20261218-080609-pre-v2.00/`. That holds `ace.cfg`, `ace_vars.cfg`,
+  `slot_overrides.json`, `multiace_spools.json`, `app.js`, the nginx conf, the S98/S99 init
+  scripts, `inittab` and `ace.py`. Its `ace.py` is the 1.27b file, last modified 12-08 (md5
+  `ec256a08…`), and `ace.py.pre-overlay.bak` is upstream 1.27b.
+
+### Previous state (1.27b, 2026-10-11 to 2026-12-18)
 
 decay71 **1.27b** (installed from `multiace-v1.27b.tar.gz`, sha256 `948b508c…`).
 `app.js` md5: upstream `d7500b9b…`, with both overlays `ac33ce40…`.
@@ -23,7 +51,7 @@ Local settings we carry across upgrades (in `[ace]` of `extended/ace.cfg` unless
 
 | Setting | Why |
 |---|---|
-| `ace_device_count: 2` | two ACEs |
+| `ace_device_count: 2` | two ACEs. **The installer's merge drops this as an "orphan"** (seen on 1.27b → v2.00), so re-add it by hand. Same for `baud: 115200` and `v2_order: first`. |
 | `seat_overshoot_length: 20` | seating tuned for this rig |
 | `retract_speed: 25` | slower rewind avoids spool tangles (default 80). Lowered from 30 on 2026-10-13 after the ACE 2 slot 4 tangle and break. |
 | `[ace_tipform] pla: unloadtemp:220` | PLA unload temperature |
