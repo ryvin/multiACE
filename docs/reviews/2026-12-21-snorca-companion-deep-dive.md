@@ -10,23 +10,38 @@ Path shorthand used below:
 - `D200/` = `/tmp/claude-1000/-mnt-e-Code-multiACE/4a4e394b-ceb0-48d3-9eb6-c620a6c9ee8f/scratchpad/rel200/multiace/` (decay71 v2.00 tarball; file hashes match the ones the Companion pins as "stock 2.00")
 - `LOGS/` = `/tmp/claude-1000/-mnt-e-Code-multiACE/4a4e394b-ceb0-48d3-9eb6-c620a6c9ee8f/scratchpad/dec/` (klippy logs copied from the printer on 2026-12-18)
 
+## Snapshot and how to read this
+
+Everything here was true on **2026-12-21 for Snorca `6151d262e8`, decay71 v2.00 and a rig on PAXX `2.0.0-paxx12-23`** with two ACEs in multi mode, 0.4 high-flow nozzles and Snapmaker Orca as the slicer. File:line citations are pinned to those two trees and will drift.
+
+Each recommendation is split into the part that holds across versions (**rule**) and the fact that currently decides it (**as of**), with the condition that reverses it (**flips if**) and a read-only **check**. Only one "skip" below rests on a rule alone (`screen`). The others are "not needed on today's rig", and say what would change that.
+
+Rules used:
+
+- **R1. No unsourced binary is loaded into a process on the printer.**
+- **R2. Prefer upstream, then an HTTP-only sidecar, over a local patch to a decay71 or PAXX file.** Those files are replaced by every upgrade. This is a preference and can be outweighed by a real need.
+- **R3. A patch to `kinematics/extruder*.py` or to the g-code rewrite is printer-safety-critical.** It needs a hardware test plan and is never taken for a hypothetical benefit.
+- **R4. AGPL-3.0 code is not copied into this GPL-3.0 repo.** Own versions are written from behaviour.
+- **R5. Do not build for a problem that has not been observed.** Record the cheap check that would observe it.
+
 ## Verdict
 
-Build none of it now. Every Companion feature either serves the Snorca slicer (which the rig does not use), serves printers with no ACE, or needs PAXX build 24 (the rig is on build 23). Two small items are worth sending upstream to decay71.
+As of the snapshot, build none of it. Two items are worth sending upstream to decay71.
 
-| Feature | What it actually does | Do we have the problem? | Recommendation | Effort |
-|---|---|---|---|---|
-| `compat`: per-tool Pressure Advance | Lets a print calibrate PA on some heads and keep the slicer's PA on the others. Stock ignores all slicer PA once flow calibration is on. | No evidence. Flow calibration was off in every logged snapshot and slicer PA was being applied. | Skip. If wanted later, ask decay71 for it; do not carry an `extruder.py` patch. | Upstream issue: 1 h. Own patch: 2-3 days, printer-safety-critical. |
-| `compat`: direct-feed route | Lets preflight run on a printer with no connected ACE (hand-fed heads). | No. The rig has 2 ACEs in multi mode. | Skip. | n/a |
-| `compat`: skip disconnected ACEs in preflight (a bug fix bundled in the patch) | Stops a disconnected ACE's stale slot data from being planned into a print. | Plausible. The rig has a known "one ACE on a dead handle" failure mode. Not confirmed. | Upstream issue to decay71. | 1 h |
-| `speed`: faster direct-feed preparation | Skips most of the g-code rewrite when every filament is hand-fed. | No. It only triggers when no ACE slot is used. | Skip. | n/a |
-| `gzip`: compressed uploads | Adds a gzip upload endpoint that only the Snorca slicer calls. | No. Prints are sliced in Snapmaker Orca; nothing calls this endpoint. | Skip. If Snorca is adopted, ask decay71 for gzip upload support. | Upstream issue: 1 h. Own sidecar: 1-2 days. |
-| `screen`: touchscreen "ACE" label | Draws the word "ACE" under toolhead icons by injecting a closed binary into the stock GUI. | No, and it would refuse to load on build 23. | Skip. Never install the binary. Filament identity per head already reaches the stock screen via decay71. | n/a |
+| Feature | What it does | Recommendation | Decided by | Flips if | Effort |
+|---|---|---|---|---|---|
+| `compat`: per-tool Pressure Advance | Lets a print calibrate PA on some heads and keep the slicer's PA on the others. Stock drops all slicer PA once flow calibration is on. | Skip for now. If needed, ask decay71 first (R2); an own patch is R3. | **Snapshot only:** `flow_calibrate` was `False` in all 18 logged dumps, so the gate was never active. | `flow_calibrate` is turned on with some heads left unchecked. Check in section 1. | Upstream issue: 1 h. Own patch: 2-3 days. |
+| `compat`: direct-feed route | Lets preflight run on a printer with no connected ACE (hand-fed heads). | Skip for now. | **Rig configuration:** it activates only when every ACE is disconnected or absent. | The rig is run with all ACEs unplugged and prints go through preflight. | n/a |
+| `compat`: skip disconnected ACEs in preflight (a bug fix bundled in the patch) | Stops a disconnected ACE's stale slot data from being planned into a print. | Upstream issue to decay71. | **Snapshot:** still unfixed in v2.00, v2.01.1 and `decay71/main` `ce7017c`. Relevance to the rig is plausible, not confirmed. | decay71 fixes it (drop the issue), or preflight is never used here (low priority). | 1 h |
+| `speed`: faster direct-feed preparation | Skips most of the g-code rewrite when every filament is hand-fed. | Skip for now. | **Rig configuration:** it triggers only when no ACE slot is used. | Same as direct-feed, and preparation time is measured to be a problem. | n/a |
+| `gzip`: compressed uploads | Adds a gzip upload endpoint that only the Snorca slicer calls. | Skip for now. If needed, ask decay71 first (R2). | **Snapshot only:** the slicer is Snapmaker Orca, so nothing calls the endpoint. | Snorca becomes the slicer, or large files are sent through the Cloudflare tunnel. | Upstream issue: 1 h. Own sidecar: 1-2 days. |
+| `screen`: touchscreen "ACE" label | Draws the word "ACE" under toolhead icons by preloading a binary into the stock GUI. | Do not install. | **Rule R1.** The firmware build is irrelevant to this. | Source is published and the binary can be rebuilt from it. | n/a |
 
-Two facts that frame all of this:
+Facts about the Companion as a whole, as of `6151d262e8`:
 
-- The Companion's own README says "The Patch Installer 18 Companion Windows and Linux downloads were withdrawn" (`SN/ace-label-installer/README.md:3`), and `SN/docs/snorca-guide.md:9` says the version 18 slicer was withdrawn too. The reason is not stated.
-- The installer needs root SSH with a password and trusts the host key on first use (`SN/ace-label-installer/src/printer.go:194-234`). It refuses anything that is not hash-identical to decay71 1.97/2.00 plus the PAXX build 24 `print_task_config.py` (`PAY/pressure-advance.py:21,115`).
+- Its README says "The Patch Installer 18 Companion Windows and Linux downloads were withdrawn" (`SN/ace-label-installer/README.md:3`), and `SN/docs/snorca-guide.md:9` says the version 18 slicer was withdrawn too. The reason is not stated.
+- The installer needs root SSH with a password and shows the host key fingerprint for acceptance on first connection, kept for that run only (`SN/ace-label-installer/src/printer.go:140,194-234`).
+- It is pinned by hash to decay71 1.97/2.00 and the PAXX build 24 `print_task_config.py` (`PAY/pressure-advance.py:21,115`; `KNOWN` at `PAY/unified.py:14`), and refuses anything else. On the rig that means: refused today (build 23); accepted after a move to build 24 while decay71 stays at 2.00; refused again after any decay71 upgrade until Snorca adds that version. A hash-pinned patcher ties the upgrade schedule of two upstreams to a third party, which is the general case for R2.
 
 ## 1. `compat`: per-tool Pressure Advance
 
@@ -52,11 +67,11 @@ The patch changes four things:
 - It already reads `flow_calib_extruders` when deciding whether to defer a head's calibration until after the auto-load (`D200/klipper/extras/ace.py:22594-22617`).
 - It already moves the calibration block behind the auto-load so heads are loaded when measured (`D200/web/backend/preflight_core.py:2752` onward).
 
-The remaining gap is narrow: slicer PA on unchecked heads while other heads are being calibrated. v2.01.1 has not closed it (`git show v2.01.1:multiace/klipper/kinematics/extruder_ace.py` line 348 is the same global gate).
+The remaining gap is narrow: slicer PA on unchecked heads while other heads are being calibrated. As of v2.01.1 and `decay71/main` `ce7017c` (2026-12-16) it is still open: `extruder_ace.py` has the same global gate at lines 345-348 in both.
 
 ### Does the rig have the problem?
 
-No evidence that it does.
+As of the 2026-12-18 logs, no evidence that it does. This is a fact about how the printer was being used, not about the hardware or firmware, and it can change with one touchscreen setting.
 
 - `LOGS/klippylogs_klippy.log*` contain 18 `print_task_config` dumps. All 18 show `'flow_calibrate': False`.
 - The same logs have 2,127 `extruderN: pressure_advance: ...` lines (502 + 912 + 713), for example `extruder3: pressure_advance: 0.024000`. That is the slicer's PA being applied.
@@ -71,17 +86,26 @@ Read-only check to confirm on the printer:
 curl -s "http://$DAVINCI_U1_HOST:7125/printer/objects/query?print_task_config" | jaq '.result.status.print_task_config | {flow_calibrate, flow_calib_extruders}'
 ```
 
-`flow_calibrate: false` means the gate is inactive and the problem cannot occur. It only matters if the user starts turning flow calibration on for some heads.
+How to read the result:
+
+- `flow_calibrate: false`: the gate is inactive and the problem cannot occur. Skip stands.
+- `flow_calibrate: true` with every used head checked in `flow_calib_extruders`: all heads are measured. Skip stands.
+- `flow_calibrate: true` with a used head unchecked: that head gets neither a measurement nor the slicer's PA. **The answer flips** to "request it from decay71".
+
+The value is per print, so run the check during or just after a print that used the settings in question.
 
 One thing the logs do show: build 23's `print_task_config` already has the `flow_calib_extruders` field (5 dumps show `[True, True, True, True]`, 13 show all `False`). Whether build 23 accepts `FLOW_CALIBRATE_EXTRUDERS=` on `SET_PRINT_PREFERENCES` is not confirmed; that needs the file on the printer (`grep -n FLOW_CALIBRATE_EXTRUDERS /home/lava/klipper/klippy/extras/print_task_config.py`).
 
 ### Recommendation
 
-Skip. If mixed calibration becomes wanted, file an upstream issue with decay71 asking for a per-head gate in `extruder_ace.py` keyed on `flow_calib_extruders`. decay71 already owns that file and already reads that field, so it is a small change for them.
+**Skip for now. This rests only on the snapshot fact that `flow_calibrate` was off (R5).** There is no rule against the feature itself; if the check above flips, it is worth having.
 
-Do not carry it as an overlay. It would mean patching `kinematics/extruder.py` and `extruder_ace.py`, the two files the mode switch copies over the live extruder, on every decay71 and PAXX upgrade. That is printer-safety-critical, and the benefit is zero while `flow_calibrate` stays off. A sidecar plugin cannot do this: the gate lives inside Klipper.
+What does hold across versions is how to get it:
 
-Licence: Snorca is AGPL-3.0 and this project is GPL-3.0, so any own version must be written from the behaviour described above, not from the patch text.
+- **First, upstream (R2).** Ask decay71 for a per-head gate in `extruder_ace.py` keyed on `flow_calib_extruders`. As of v2.00 decay71 owns that file and already reads that field, so it is a small change for them. Before filing, check the newest decay71 tag for the gate (`rg -n "flow calibration enabled" multiace/klipper/kinematics/extruder_ace.py`, then read the condition above it).
+- **An own overlay is a last resort (R3).** It patches `kinematics/extruder.py` and `extruder_ace.py`, the files the mode switch copies over the live extruder, and has to be re-ported on every decay71 and PAXX upgrade.
+- **A sidecar plugin cannot do this** on any version: the gate is inside Klipper's extruder object, out of reach of HTTP.
+- **Own code is written from the behaviour described above, not from the patch text (R4).**
 
 ## 2. `compat`: direct-feed route and the disconnected-ACE fix
 
@@ -89,7 +113,7 @@ Licence: Snorca is AGPL-3.0 and this project is GPL-3.0, so any own version must
 
 Stock decay71 preflight returns HTTP 409 "no slots are loaded on the printer" when no ACE slot is loaded (`D200/web/backend/main.py`, hunk at `PAY/multiace-pressure-advance-2.00.patch:76-90`). The patch adds `_snorca_direct_context` (`...2.00.patch:29-74`), which builds a plan from heads whose filament sensor reports filament and which have a material and colour declared. It only activates when every ACE is disconnected or absent (`...2.00.patch:46-53`).
 
-The rig has two connected ACEs, so this path can never activate. Skip.
+**Skip for now, on rig configuration alone.** As of the snapshot the rig has two connected ACEs, so this path cannot activate. It would become relevant if the rig were run with every ACE unplugged or absent and prints were started through decay71's preflight. Check: `curl -s "http://$DAVINCI_U1_HOST/multiace/api/state" | jaq '[.aces[] | {idx, connected, unit_present}]'` (field names as of v2.00, taken from the patch hunk).
 
 ### Disconnected-ACE fix (worth upstreaming)
 
@@ -97,7 +121,9 @@ One hunk is a genuine bug fix unrelated to Snorca. Stock `_live_slots_async` ski
 
 Relevance to the rig: the project memory records a failure mode where a USB hub reset leaves one ACE on a dead handle with stale `ready` state. A preflight run in that state could plan a print onto slots of an ACE that is not reachable. This is inference; it has not been observed on the rig, and it only matters if decay71 preflight is used to start prints.
 
-Recommendation: file an upstream issue with decay71 describing the behaviour. It is a one-line condition for them. Effort about 1 hour, no risk to the printer.
+Recommendation: file an upstream issue with decay71 describing the behaviour (R2). It is a one-line condition for them. Effort about 1 hour, no risk to the printer.
+
+As of 2026-12-21 the condition is unchanged in v2.01.1 and `decay71/main` `ce7017c`. Before filing, check the newest tag: `git show <tag>:multiace/web/backend/main.py | rg -n -A12 "def _live_slots_async"` and look for a `connected` test. If it is there, drop the issue.
 
 ## 3. `speed`: faster direct-feed preparation
 
@@ -113,13 +139,13 @@ The patch defines `direct_only` as: there is an assignment, there are no colour 
 
 ### Does the rig have the problem?
 
-No. With two ACEs in multi mode every assignment is `kind == 'ace'`, so `direct_only` is always false and the patch changes nothing. The only line that runs for everyone is a byte-counting micro-optimisation (`...direct-feed-2.00.patch:84`).
+Not in the snapshot configuration. With two ACEs in multi mode every assignment is `kind == 'ace'`, so `direct_only` is always false and the patch changes nothing. The only line that runs for everyone is a byte-counting micro-optimisation (`...direct-feed-2.00.patch:84`).
 
 Whether preflight preparation is slow on the rig at all is unmeasured, because the logged prints did not go through preflight.
 
 ### Recommendation
 
-Skip. If preflight is adopted later and preparation time becomes a complaint, measure it first, then raise it with decay71. Any own change here rewrites print g-code, so it is printer-safety-critical.
+**Skip for now, on rig configuration alone.** It flips only if the rig prints all-hand-fed jobs through preflight and the preparation time is measured to be a problem. Until it is measured there is nothing to fix (R5). If it is, raise it with decay71 (R2); any own change rewrites print g-code (R3).
 
 ## 4. `gzip`: compressed uploads
 
@@ -135,15 +161,15 @@ So the benefit is fewer bytes on the wire and lower peak memory in the web backe
 
 ### Does the rig have the problem?
 
-No. Nothing on the rig calls this endpoint. The recent jobs are 26-44 MB Snapmaker Orca files, which is small on a wired LAN.
+Not as of the snapshot. Nothing in use calls this endpoint: all 40 jobs in `ts/jobs.json` report `slicer = SnapmakerOrca` in their Moonraker metadata. (Snorca is a fork of Snapmaker Orca and may report the same name, so the stronger evidence is the six most recent jobs, whose captured headers are plain Orca.) The recent jobs are 26-44 MB, which is small on a wired LAN.
 
-It could matter in one case: sending prints through the Cloudflare tunnel, where large request bodies are slower and may hit a body-size limit. That is not how prints are sent today (inference from the job history, not confirmed).
+Two things would make it relevant: Snorca becoming the slicer, or prints being sent through the Cloudflare tunnel, where large request bodies are slower and may hit a body-size limit. Neither is the case today (the second is inference from the job history, not confirmed).
 
 ### Recommendation
 
-Skip. If Snorca becomes the slicer, file an upstream issue with decay71 asking for gzip upload support on `/api/preflight`, ideally as standard `Content-Encoding: gzip` and streaming to disk.
+**Skip for now. This rests only on the snapshot fact that Snapmaker Orca is the slicer.** If that changes, first check whether decay71 has added compressed upload to preflight by then: read the `/api/preflight` handler on the newest tag (`rg -n '"/api/preflight"' multiace/web/backend/main.py`). In v2.00 it is `await file.read()` on a multipart upload; the `gzip` that file does import is for stored queue exports, not for this upload. If not, ask for it on `/api/preflight`, ideally as standard `Content-Encoding: gzip` streaming to disk (R2).
 
-An own version without patching `main.py` is possible: a small sidecar that inflates and forwards to `127.0.0.1:7126/api/preflight`, plus an nginx `location = /multiace/api/preflight/gzip-v1`. The slicer hard-codes that path, so the plugin's normal `/plugin/<name>/` route is not enough. The nginx file is overwritten by decay71's installer, so this adds one more thing to re-apply after each upgrade. Effort 1-2 days. It is not printer-safety-critical, but it sits in the print-start path.
+An own version without patching `main.py` is possible: a small sidecar that inflates and forwards to `127.0.0.1:7126/api/preflight`, plus an nginx `location = /multiace/api/preflight/gzip-v1`. The slicer hard-codes that path, so the plugin's normal `/plugin/<name>/` route is not enough. As of v2.00 the nginx file is overwritten by decay71's installer, so this adds one more thing to re-apply after each upgrade. Effort 1-2 days. It is not printer-safety-critical, but it sits in the print-start path.
 
 ## 5. `screen`: touchscreen "ACE" label
 
@@ -157,27 +183,45 @@ Mechanism:
 - The library is an aarch64 ELF, not stripped, sha256 `932b3efb...0de7`. No source for it is in the repository (searched for its log strings across C, C++, Go, Python and shell files; none found).
 - Its strings show what it does: it checks that `/usr/bin/gui` has sha256 `bd2d80e9...bda4`, runs a "code check" at the program's load address, subscribes to the Moonraker socket for `ace` fields `ace_heads`, `head_ace` and `aces`, and logs "label shown under head %d (%s) at x=%d y=%d". That is drawing into the GUI's own widget tree at build-specific addresses.
 
-### Does the rig need it, and would it work?
+### Would it load, and does that matter?
 
-No on both counts. The library and the installer both refuse any GUI other than the pinned build 24 binary (`PAY/unified.py:15,52-53`). The rig is on `2.0.0-paxx12-23`. That the build 23 GUI has a different hash is inference; confirm with `sha256sum /usr/bin/gui` on the printer.
+As of the snapshot it would not load: the library and the installer both refuse any GUI other than the pinned build 24 binary (`PAY/unified.py:15,52-53`), and the rig is on `2.0.0-paxx12-23`. That the build 23 GUI has a different hash is inference; confirm with `sha256sum /usr/bin/gui` on the printer.
+
+This is a fact about today's firmware and it is **not** the reason for the recommendation. On build 24 the library would load, and the recommendation would be the same (R1).
 
 ### Can ACE slot labels reach the stock screen without a closed binary?
 
 **Yes for filament identity. No for new text or widgets.**
 
-- **Yes: filament type, colour, vendor and subtype per head.** decay71 already pushes each head's ACE slot identity into the stock `print_task_config` with the stock `SET_PRINT_FILAMENT_CONFIG` command, and reads the touchscreen's edits back (`D200/klipper/extras/ace_display.py:1-11`, `_push_rfid_info` at line 629, push lines at 681-782). The stock screen renders that with no injection. This is already running on the rig as part of decay71 v2.00.
-- **No: an "ACE 2 / slot 3" style label, or any new text.** No documented hook lets Klipper, Moonraker or PAXX add a widget to the stock GUI. The Snorca library's need for a hash-pinned binary and an address check is the evidence: if a supported hook existed, it would not need them.
+- **Yes, as of decay71 v2.00: filament type, colour, vendor and subtype per head.** decay71 already pushes each head's ACE slot identity into the stock `print_task_config` with the stock `SET_PRINT_FILAMENT_CONFIG` command, and reads the touchscreen's edits back (`D200/klipper/extras/ace_display.py:1-11`, `_push_rfid_info` at line 629, push lines at 681-782). The stock screen renders that with no injection. This is already running on the rig as part of decay71 v2.00.
+- **No, as of PAXX build 23/24: an "ACE 2 / slot 3" style label, or any new text.** No documented hook lets Klipper, Moonraker or PAXX add a widget to the stock GUI. The Snorca library's need for a hash-pinned binary and an address check is the evidence: if a supported hook existed, it would not need them.
 - **Open alternative for a full ACE view on the printer:** replace the stock GUI with HelixScreen. PAXX supports this as a config choice (`[components] gui: helixscreen`, referenced at `PAY/40-ace-label.sh:8,14`), and decay71's README points to a HelixScreen fork with multiACE support (`git show v2.00:README.md` lines 314-320). This project already has its own HelixScreen integration work (SP1-SP3 specs under `docs/superpowers/`).
 
 ### Recommendation
 
-Skip, and do not install the binary. Preloading an unsourced library into the touchscreen process is a risk with a cosmetic payoff. If on-printer ACE visibility is wanted, the existing HelixScreen track is the open route.
+**Do not install. This is the one recommendation here that rests on a rule (R1) and not on the snapshot.** The library has no source, runs inside the touchscreen process, and draws into the GUI at addresses checked against one specific binary. No firmware or decay71 upgrade changes that.
+
+It flips only if Snorca publishes the source and the shipped binary can be rebuilt from it. Then it is an ordinary judgement: a cosmetic label against a preload that must be rebuilt for every GUI build. If PAXX adds a supported way to put text on the stock screen, the preload is unnecessary and the question goes away.
+
+If on-printer ACE visibility is wanted, the open route as of the snapshot is the existing HelixScreen track.
 
 ## Decisions for the user
 
-1. **File the disconnected-ACE preflight issue with decay71?** It is the one finding that could affect this rig. A draft would go under `docs/superpowers/specs/` first, like the existing Snorca draft.
-2. **Is Snorca going to replace Snapmaker Orca here?** If yes, per-tool PA and gzip become relevant, and both should be requested from decay71 rather than patched locally. If no, nothing in the Companion applies.
-3. **Run the two read-only checks** (`print_task_config` query above, and `sha256sum /usr/bin/gui`) the next time the printer is reachable, to turn the two inferences into facts.
+1. **File the disconnected-ACE preflight issue with decay71?** It is the one finding that could affect this rig, and it is still open upstream as of `ce7017c`. A draft would go under `docs/superpowers/specs/` first, like the existing Snorca draft.
+2. **Is Snorca going to replace Snapmaker Orca here?** This is the input most of the "skip for now" answers hang on. If yes, per-tool PA and gzip become relevant, and both go to decay71 first (R2). If no, they stay skipped.
+3. **Run the two read-only checks** (`print_task_config` query in section 1, and `sha256sum /usr/bin/gui`) the next time the printer is reachable, to turn the two inferences into facts.
+
+## Re-check triggers
+
+| Trigger | What to re-verify | How |
+|---|---|---|
+| Flow calibration is turned on for a print | Per-tool PA (section 1): is any used head unchecked? | The `print_task_config` query in section 1, during or right after the print |
+| decay71 is upgraded past v2.00, or before filing either upstream issue | Has upstream closed the per-head PA gate or the disconnected-ACE gap? Did `pa_sync`, `ace_display.py` or the nginx overwrite change? | The two `rg`/`git show` commands in sections 1 and 2 against the new tag |
+| PAXX build 24 or later is installed | The installer's PAXX pin may now match (not a reason to install); whether the new build accepts `FLOW_CALIBRATE_EXTRUDERS=`; whether a supported screen hook exists | `sha256sum /usr/bin/gui /home/lava/klipper/klippy/extras/print_task_config.py`; `grep -n FLOW_CALIBRATE_EXTRUDERS` on that file; PAXX release notes |
+| Snorca becomes the slicer, or prints start going through the Cloudflare tunnel | gzip upload (section 4), per-tool PA dialog (section 1) | Read a recent file's first lines for the Snorca marker on line 3. The metadata `slicer` field alone may not tell the two apart (section 4) |
+| An ACE is removed, or a head is hand-fed with all ACEs unplugged | Direct-feed route and `speed` (sections 2 and 3) | The `/multiace/api/state` query in section 2 |
+| Snorca ships a new Companion or publishes `libace-label.so` source | Hash pins (`KNOWN`, `TASK_CONFIG_SHA`, `SCREEN_GUI`); whether R1 still applies to `screen` | Read `PAY/unified.py` and `PAY/pressure-advance.py`; rebuild and compare sha256 |
+| Nozzles change from 0.4 high-flow | Nothing in this document. It matters to the profileguard table only | n/a |
 
 ## Unverified items
 
@@ -185,5 +229,6 @@ Skip, and do not install the binary. Preloading an unsourced library into the to
 - Build 23 accepts `FLOW_CALIBRATE_EXTRUDERS=` (only the status field was seen in logs).
 - The stale-ACE preflight scenario has not been reproduced.
 - Why the Companion downloads were withdrawn.
-- Only the six most recent of 40 jobs in `ts/jobs.json` were checked for slicer; all six were Snapmaker Orca.
+- Only the six most recent of 40 jobs in `ts/jobs.json` had their file headers checked; all six were plain Snapmaker Orca. The metadata `slicer` field says `SnapmakerOrca` for all 40, but whether Snorca reports a different name there was not checked.
+- The `connected` / `unit_present` field names in the `/multiace/api/state` query were taken from the patch hunk, not from a live response.
 - The log evidence predates or straddles the v2.00 upgrade on 2026-12-18.

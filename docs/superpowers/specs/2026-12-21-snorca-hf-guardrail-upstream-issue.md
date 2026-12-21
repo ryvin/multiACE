@@ -2,15 +2,26 @@
 
 This is a draft only. Post it only after the user approves the wording. To file:
 `gh issue create -R Mnemonic3D/Snorca-MultiAce --title "<title>" -F <body section saved to a file>`.
-Before filing, re-check the two code references against the latest Snorca `main`. They were read on
-2026-12-21 at `6151d262e8`.
+The request itself does not depend on versions. Three things in the draft do, and were true on
+2026-12-21 at Snorca `6151d262e8`. Re-check each against the latest Snorca `main` before filing:
+
+- **Section 1 is still needed:** no temperature or volumetric check has been added
+  (search `src/slic3r/Utils/MultiACE.cpp` and the `Snorca*` files for `volumetric`). If one has, drop section 1.
+- **Section 2 is still true:** `normalize()` in `SnorcaFilamentSync.hpp` still requires `ACE:0:3` and
+  `PETG`. If not, drop section 2. Update the line numbers and the `b3b60520bd` reference either way.
+- **The Setup line** describes the rig on the day of filing. Update the versions. The print that
+  failed ran on 2026-12-17, when the rig was still on decay71 1.27b (v2.00 was installed 12-18);
+  say so if the wording is kept as "what happened".
+
+The 215 °C example threshold comes from 0.4 high-flow nozzles and PLA only. Keep it worded as an example.
 
 ---
 
 **Title:** Feature request: warn when a filament's temperature or volumetric speed doesn't suit the nozzle (high-flow), and let slot overrides apply to any slot
 
-**Setup:** Snapmaker U1, 4 heads, all 0.4 mm high-flow nozzles. 2× ACE Pro in decay71 multiACE v2.00
-"multi" mode (head N ← slot N of either ACE). PAXX 12-23.
+**Setup (2026-12-21):** Snapmaker U1, 4 heads, all 0.4 mm high-flow nozzles. 2× ACE Pro in decay71
+multiACE v2.00 "multi" mode (head N ← slot N of either ACE). PAXX `2.0.0-paxx12-23`. The print
+described below ran on decay71 1.27b, four days earlier.
 
 ### 1. Temperature and volumetric speed check per nozzle
 
@@ -36,8 +47,8 @@ result repeats within 3%.
 already warns about PLA/PETG mixes (`b3b60520bd`). Could it also warn before sending when, for a
 tool:
 
-- the nozzle is high-flow and the filament's nozzle temperature is below a per-material minimum
-  (e.g. PLA < 215 °C), or
+- the filament's nozzle temperature is below a minimum for that material and that tool's nozzle
+  type (e.g. PLA on 0.4 high-flow < 215 °C), or
 - `filament_max_volumetric_speed` is above a per-material/per-nozzle ceiling.
 
 A small editable table of thresholds would be enough. A warning that the user can dismiss

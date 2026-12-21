@@ -2,7 +2,14 @@
 
 **Date:** 2026-12-21
 **Status:** draft (spec only, nothing implemented, nothing deployed, printer not contacted)
-**Scope:** Davinci-U1 (Snapmaker U1, PAXX `2.0.0-paxx12-23`, decay71 multiACE v2.00, four 0.4 high-flow nozzles)
+**Scope:** any Snapmaker U1 running decay71 multiACE with its plugin host. Nothing in the design is
+specific to one printer: nozzle type, head count, the filament → head map and array shapes are read
+at run time, and thresholds are data.
+**Evidence and defaults come from one rig and one moment:** Davinci-U1 on 2026-12-21, PAXX
+`2.0.0-paxx12-23`, decay71 multiACE v2.00 (the incident print of 12-17 ran on 1.27b), four 0.4
+high-flow nozzles fitted 12-08, files from Snapmaker Orca 2.3.1-2.4.2. Section 3 describes that
+snapshot. Section 5.9 lists what the plugin assumes about it and how it notices when an assumption
+stops holding. `D/` file:line citations are pinned to decay71 v2.00.
 
 Source shorthand used in citations (all read-only, captured before this session):
 
@@ -80,7 +87,10 @@ temperature alone does not predict it either (210/12 completed). The failure is 
 Not re-derived here: coil-delta levels of heads 1–3 during the Ohtani prints. "Only Head 4 paused"
 rests on the memory note.
 
-## 3. What exists today (decay71 v2.00, PAXX)
+## 3. What exists as of 2026-12-21 (decay71 v2.00, PAXX `2.0.0-paxx12-23`)
+
+Everything in this section is a reading of those two versions. Re-read it against the new tree on
+any decay71 or PAXX upgrade (5.9 says which parts the plugin depends on).
 
 ### 3.1 Nozzle type is a first-class Klipper field
 
@@ -93,7 +103,8 @@ rests on the memory note.
   value means unknown, never standard (`D/web/backend/main.py`:1053-1073).
 - It is placed in the preflight context as `head_ctx["head_nozzle_types"]` (`main.py`:1536-1538)
   and documented (`D/docs/LOADOUT_API.md`:70). **Nothing consumes it**: a search of the v2.00 tree
-  finds the key only at those two places.
+  finds the key only at those two places. Unchanged in `v2.01.1` and `decay71/main` (`ce7017c`):
+  same two lines.
 
 ### 3.2 Preflight parses the footer, but not these fields
 
@@ -135,9 +146,13 @@ no "warning the user can acknowledge" channel in the report dict (`build_report`
 
 Structured check: Moonraker `metadata` of the jobs in `J` → fields `nozzle_temp`,
 `filament_max_volumetric_speed`, `filament_type`, `filament_weight`, `filament_volume_type`,
-`nozzle_diameter_list` **exist**. For the failing job (`0001E1`): `nozzle_temp = [220, 200, 220, 215]`,
-`filament_max_volumetric_speed = [40, 30, 40, 40]`. The guard reads Moonraker metadata first and
-parses the gcode footer only as a fallback.
+`nozzle_diameter_list` **exist** (the first four on all 40 jobs). For the failing job (`0001E1`):
+`nozzle_temp = [220, 200, 220, 215]`, `filament_max_volumetric_speed = [40, 30, 40, 40]`. The guard
+reads Moonraker metadata first and parses the gcode footer only as a fallback.
+
+These names are this firmware's, not upstream Moonraker's. Upstream documents `filament_temps` and
+`filament_weights` and has no volumetric field; none of the 40 jobs carries either upstream name.
+So the metadata schema is a property of the PAXX Moonraker build and can change with it (5.9, A4).
 
 Two traps seen in `J`:
 
@@ -152,6 +167,19 @@ Two traps seen in `J`:
 
 ## 4. Decision
 
+The rules behind the decision, which do not depend on versions:
+
+- **P1. Guard where every print passes.** Prints reach this printer from several senders. A check
+  in one sender (a slicer, or an optional preflight) misses the rest.
+- **P2. Prefer an HTTP-only plugin over patching a vendor file.** A patch is re-ported on every
+  upgrade; a plugin is not.
+- **P3. Key on what the printer reports at run time** (nozzle type, head map), never on what the
+  file claims or on what this rig had on the day of writing.
+- **P4. A guard that cannot read its inputs says so and does not stop the print.**
+- **P5. Thresholds are data with a stated basis,** not constants in code.
+
+What they select today, given section 3:
+
 1. **Build it as a sidecar plugin, `multiace_plugins/profileguard/`** (design question 1, option c).
 2. **Rules are a temperature-banded flow-cap table** keyed by (material, nozzle type, diameter),
    in an editable JSON file with defaults (question 2).
@@ -162,7 +190,7 @@ Two traps seen in `J`:
    passed a few real prints (house rule from `2026-10-12-airlog-relative-chew-upstream-issue.md`).
 5. **No overlay patch.**
 
-### Why this placement
+### Why this placement (as of decay71 v2.00)
 
 | Option | Covers the path the failure took | Can block before extrusion | Survives decay71 upgrades | Verdict |
 |---|---|---|---|---|
@@ -180,6 +208,16 @@ wanted.
 
 Printer-safety weighting: the plugin's only write to the printer is a `RESPOND` line (observe mode)
 and, when armed, one `PAUSE`. It never restarts a service, edits config, or moves filament.
+
+What would change the placement. P1 keeps a printer-side guard in every case; these change what is
+built around it:
+
+| If this changes | Then |
+|---|---|
+| decay71's plugin API lets a plugin add findings to the preflight dialog (as of v2.00 it exposes only `state`, `aces`, `gcode`) | Add a pre-start warning through it. Keep the watcher for prints that skip preflight |
+| decay71 runs preflight on every print start, whoever sent the file | Option (a) covers the path the failure took. The plugin becomes the second layer, or is retired once upstream ships the check |
+| decay71 merges the upstream proposal (5.8) | Keep the plugin only if prints still bypass preflight |
+| Stock firmware gains a pre-start hook that can read file metadata | Option (d) loses its race, and a true veto becomes possible |
 
 ## 5. Design
 
@@ -218,10 +256,11 @@ current head state. That is the pre-print check from the plugin's tab.
 |---|---|---|
 | per-filament temp, cap, type, weight | `GET /server/files/metadata?filename=` → `nozzle_temp`, `filament_max_volumetric_speed`, `filament_type`, `filament_weight` | footer fallback: `; nozzle_temperature =`, `; filament_max_volumetric_speed =`, `; filament_type =`, `; filament used [g] =` from the last 2000 lines (same window decay71 uses, `preflight_core.py`:156) |
 | filament count `n` | number of `;`-separated entries in `filament_type` | INDETERMINATE |
-| array shape | length `n` → direct. Length `2n` with `process_flow_support == [standard, high_flow]` → take the entry matching the head's nozzle type (assumption in 3.5). Anything else → INDETERMINATE | |
+| array shape | length `n` → direct. Length `k·n` where `process_flow_support` lists `k` variants → entries are taken as grouped per filament in that variant order (assumption in 3.5, seen only for `k = 2`), and the entry whose variant equals the head's reported nozzle type is used. Variant not listed, or any other length → INDETERMINATE | |
 | used filaments | `filament_weight[i] > 0` | treat all as used |
-| filament → head | `print_task_config.extruder_map_table[i]` from `GET /printer/objects/query?print_task_config`, read **after** the state is `printing` | INDETERMINATE |
-| head nozzle | `extruder`, `extruder1..3` → `nozzle_diameter`, `nozzle_volume_type` | no rule for that head → NOT_EVALUATED |
+| heads | `GET /printer/objects/list`, every object named `extruder` or `extruder<N>`. The count is whatever the printer has | none found → INDETERMINATE |
+| filament → head | `print_task_config.extruder_map_table[i]` from `GET /printer/objects/query?print_task_config`, read **after** the state is `printing`. Only the first `n` entries are used; an entry that is not a discovered head → INDETERMINATE | INDETERMINATE |
+| head nozzle | each discovered extruder → `nozzle_diameter`, `nozzle_volume_type`, used as an opaque key into the rule table | field absent, or no table row for the value → NOT_EVALUATED for that head |
 
 Mapping caveats to settle before trusting the head label:
 
@@ -251,7 +290,12 @@ maps to. `allowed_cap` = the cap of the first band whose `min_temp` ≤ the fila
 | PASS | otherwise | log only |
 | NOT_EVALUATED | no table row for the combination | plugin tab + log only |
 
-Default table:
+The severity cut-offs (`2.0`, `1.0`) and every row below live in `rules_default.json`, not in code.
+Each row carries `basis` and `calibrated` fields that the tab shows next to a finding, so a number
+can always be traced to where it came from.
+
+Default table, **calibrated on Davinci-U1's 0.4 high-flow nozzles (fitted 2026-12-08), PLA only,
+from the jobs of 2026-12-06 to 12-17:**
 
 | Material | Nozzle | `floor` | Bands `(min_temp → allowed_cap mm³/s)` | Basis |
 |---|---|---|---|---|
@@ -265,6 +309,12 @@ The evidence is from high-flow nozzles only. It does not show that high-flow nee
 than standard; it shows that 200 °C cannot carry a 30 mm³/s cap on this hardware. The table is
 keyed by nozzle type because the safe cap differs by type, and because that is the field the
 printer exposes.
+
+The row is selected by what each head reports when the print starts (P3). So a nozzle change needs
+no code or config change: a head swapped to standard uses the standard row, and a type or diameter
+with no row (a 0.6, or a type added by later firmware) is NOT_EVALUATED until someone adds a row
+with a basis. What a nozzle change does not do is validate the numbers: the standard row has never
+been tested on hardware, and the high-flow row describes this set of nozzles and these PLAs.
 
 Known limit: `filament_max_volumetric_speed` is a ceiling, not the flow the file actually asks
 for. A file with a 30 cap that never exceeds 8 mm³/s will still BLOCK at 200 °C. Computing real
@@ -294,7 +344,9 @@ on standard or high-flow nozzles.
    `RESPOND TYPE=command MSG="!! [multiACE] Profile guard: Head 4 (PLA, high-flow 0.4) is sliced at 200 C with a 30 mm3/s cap; at 200 C this nozzle is rated for 12. Raise the nozzle temperature to 220 C or lower the cap, then re-slice."`
    The `!!` + `[multiACE]` shape makes decay71 show it as a red notification (3.4); WARN uses the
    `[warn] [multiACE]` shape. The exact `RESPOND` form that yields a line starting `// !!` on this
-   firmware is **unverified** (open question 5). Text is built only from numbers and a fixed
+   firmware is **unverified** (open question 5). The notification is best effort: its colour
+   depends on string matching inside decay71 (5.9, A6), and the plugin cannot see whether it was
+   shown. The tab and the log in steps 2 and 3 are the record. Text is built only from numbers and a fixed
    material whitelist, never from the profile name or filename, so no slicer-supplied text reaches
    a gcode string.
 2. Record the finding in the plugin tab (decay71 iframe tab via the manifest): file, per-filament
@@ -304,7 +356,9 @@ on standard or high-flow nozzles.
    timestamp, filename, mtime, verdict per filament, mapping table, nozzle types, mode, action
    taken. No printer serial, no profile names.
 
-Heads are shown 1-based ("Head 4") to match the UI, with the internal index in the tab detail.
+Heads are shown with `PROFILEGUARD_HEAD_BASE` added (default 1, "Head 4", matching the decay71 UI
+on this rig), with the internal index in the tab detail. The example text above is for the incident
+file; head, material, nozzle and numbers are all filled in from the evaluation.
 
 **Armed mode (`PROFILEGUARD_MODE=pause`), BLOCK only:**
 
@@ -328,7 +382,8 @@ a pause requested during that sequence parks cleanly and resumes cleanly is **un
 
 Environment, in `/userdata/profileguard-plugin/env`: `PROFILEGUARD_PORT` (8091), `MOONRAKER_URL`
 (`http://127.0.0.1:7125`), `PROFILEGUARD_MODE` (`observe`|`pause`|`off`),
-`PROFILEGUARD_RULES` (path to a user table; absent → packaged defaults).
+`PROFILEGUARD_RULES` (path to a user table; absent → packaged defaults), `PROFILEGUARD_HEAD_BASE`
+(1).
 `POST /rules` validates and atomically replaces the user table: every band list sorted descending,
 caps > 0, floor ≥ 150. An invalid table is rejected and the previous one stays active.
 
@@ -338,6 +393,34 @@ Ask decay71 to add to `parse_meta` the two footer lines and to `build_report` a 
 list, evaluated against `head_ctx["head_nozzle_types"]` and each plan's filament → head assignment,
 shown in the preflight dialog as an acknowledgeable warning. Offer `rules.py` and the fixtures.
 This covers users who do print through preflight; it does not replace the plugin on this printer.
+
+### 5.9 Version-coupled assumptions
+
+The plugin leans on internals of decay71, PAXX and this firmware's Moonraker that carry no
+compatibility promise. Each was read at the version in the "Seen at" column. The general behaviour
+when one breaks is P4: the affected filament or file becomes INDETERMINATE or NOT_EVALUATED with a
+named reason, a warning is raised, the log records which field was missing, and the print goes on.
+`GET /status` reports the last drift reason and the decay71 and Klipper versions it last saw, so
+"the guard has been blind since the upgrade" is visible without reading the log. Versions are read
+from decay71 `GET /api/version` (v2.00 `main.py`:1192) and Moonraker `GET /printer/info`
+(`software_version`). A version that cannot be read is recorded as unknown and counts as changed.
+
+| # | Assumption | Seen at | Detected at run time by | Re-verify on upgrade |
+|---|---|---|---|---|
+| A1 | Each extruder object reports `nozzle_volume_type` and `nozzle_diameter` | PAXX 12-23 via decay71 v2.00 `extruder_ace.py`:706-707 | Field absent → NOT_EVALUATED, reason `nozzle type not reported` | Open question 6. In normal (non-ACE) mode the stock `extruder.py` serves this object; confirm it reports the same fields |
+| A2 | `nozzle_volume_type` values are the table's keys (`standard`, `high_flow` today) | `extruder_ace.py`:32 | Value with no row → NOT_EVALUATED, reason names the value | Add a row if firmware introduces a type |
+| A3 | `print_task_config.extruder_map_table[i]` is the physical extruder for filament `i`, final shortly after `printing` | PAXX 12-23 klippy logs; decay71 v2.00 `ace.py`:22426-22436 | Object or key absent, entry out of range, or table still changing at the 5 s re-read → INDETERMINATE | Open question 7, on each PAXX and decay71 upgrade. A wrong map is the one drift that gives a confident wrong head label, so test T-L4 is repeated |
+| A4 | Moonraker metadata has `nozzle_temp`, `filament_max_volumetric_speed`, `filament_type`, `filament_weight`, `process_flow_support` | This firmware's Moonraker, jobs of 12-06 to 12-17 | Field absent → footer fallback; fallback also empty → INDETERMINATE. If the upstream names `filament_temps` / `filament_weights` appear instead, log it; do not guess a mapping | `GET /server/files/metadata` for one stored file; compare key names with fixture `jobs.json` |
+| A5 | Footer keys `; nozzle_temperature =`, `; filament_max_volumetric_speed =`, and the `k·n` grouping | Snapmaker Orca 2.4.2 | Length not `n` or `k·n` → INDETERMINATE. Slicer name and version are logged with every evaluation | Open question 9, and again on a new slicer version or a different slicer |
+| A6 | decay71 colours a console line red for `!!` + `[multiACE]` and amber for `[warn]` + `[multiACE]` | decay71 v2.00 `main.py`:6716-6752 | **Not detectable.** Hence "best effort" in 5.6 | Send one test line with the printer idle (open question 5) after every decay71 upgrade |
+| A7 | Plugin discovery: ports 8089-8098, `GET /integration-manifest`, name filter, `/plugin/<name>/` proxy | decay71 v2.00 `main.py`:231, :7405-7488 | Not detectable from inside, but the guard does not depend on it: evaluation, log and notification work with no tab | T-L1 after every decay71 upgrade |
+| A8 | `print_stats.state` values and `PAUSE` / `resume` / `cancel` endpoints behave as in stock Moonraker; `PAUSE` is wrapped by decay71 | decay71 v2.00 `ace.py`:5269-5272 | Pause call fails → reported, nothing else done (5.6) | T-L2 before re-arming pause mode after any decay71 or PAXX upgrade. Pause mode drops back to observe when the recorded versions change |
+| A9 | `; multiACE processed:` marks a file rewritten by preflight | decay71 v2.00 `post_process_virtual_toolheads.py`:2129-2138 | Marker absent on a processed file cannot be detected | Open question 8; read `detect_processed` in the new tree |
+| A10 | Port and init slot are free | Not yet checked on any version | Bind failure at start is fatal and logged | Open question 4 at install |
+
+Fixtures (`jobs.json`, the three tails) and the 5.5 replay counts are recordings of A4 and A5 at
+those versions. When a re-verify step finds a changed shape, record new fixtures next to the old
+ones; do not edit the old ones to match.
 
 ## 6. Open questions
 
@@ -355,8 +438,9 @@ Needs one read-only look at the live printer:
 4. Is port 8091 free, and is init slot `S68` unused? (`ss -ltn`, `ls /etc/init.d`.)
 5. Which `RESPOND` form produces a console line decay71 classifies as red / amber? Check one line
    with the printer idle.
-6. Does `GET /printer/objects/query?extruder&extruder1&extruder2&extruder3` return
-   `nozzle_volume_type = high_flow` on all four heads today?
+6. Does `GET /printer/objects/query?extruder&extruder1&…` (one term per extruder object in
+   `/printer/objects/list`) return `nozzle_volume_type` and `nozzle_diameter` on every head, and
+   what are the values today? Expected on 2026-12-21: `high_flow`, 0.4, four heads.
 7. At what moment after `print_stats.state == printing` is `extruder_map_table` final, and does it
    differ between an Orca-sent print, a Fluidd-started print and a decay71-processed print?
 8. Does a decay71-processed file keep per-filament footer arrays aligned with its rewritten tools?
@@ -369,6 +453,9 @@ Needs one read-only look at the live printer:
 Unverified in this spec, stated once: every threshold marked "assumption" in 5.4; the interleaving
 in 3.5; the inference in 3.3; pause behaviour during the start sequence.
 
+Questions 4 to 10 are answers about one firmware and decay71 version. Each is asked again when
+5.9 says so; an answer recorded here should carry the versions it was obtained on.
+
 ## 7. Test plan
 
 ### 7.1 Unit (pytest, `multiace_plugins/profileguard/tests/`, fixtures cut from `J` and the tails)
@@ -377,7 +464,7 @@ Known-bad and known-good pair, required:
 
 | ID | Input | Expect |
 |---|---|---|
-| T1 | Job `0001E1` metadata; map `[2,3,0,1]`; all heads high_flow 0.4 | BLOCK, exactly one finding, filament 1, **head index 3** ("Head 4"), allowed cap 12, ratio 2.5 |
+| T1 | Job `0001E1` metadata; map `[2,3,0,1]` and four heads, all high_flow 0.4 (the incident's values, as test inputs) | BLOCK, exactly one finding, filament 1, **head index 3** ("Head 4"), allowed cap 12, ratio 2.5 |
 | T2 | `xuehua` metadata (220/15 ×2) | PASS, no finding |
 | T3 | `Snapmaker_PLA_2h3m` metadata (220/12) | PASS |
 | T4 | T1 with filament 1's temp changed 200 → 220 | PASS. Proves T1 fires on the temperature and not on something incidental |
@@ -397,6 +484,17 @@ Mapping and shape:
 | T13 | `filament_type = PETG` | NOT_EVALUATED |
 | T14 | 195/18 on high_flow | WARN (ratio 1.5) |
 | T15 | 200/12 on high_flow | INFO |
+
+Not tied to this rig (inputs made up for the purpose; no fixture has them):
+
+| ID | Input | Expect |
+|---|---|---|
+| T25 | `/printer/objects/list` with 2 extruders, and again with 6; a 6-filament file on the second | every filament resolved to a discovered head; nothing assumes 4 |
+| T26 | T1 with head 3 reporting `nozzle_volume_type = "ultra_flow"`, or diameter 0.6 | NOT_EVALUATED naming the value; never falls back to another row |
+| T27 | T1 with `print_task_config` absent, then with `extruder_map_table = [2, 9, 0, 1]` | INDETERMINATE with the reason; no pause |
+| T28 | metadata keyed `filament_temps` / `filament_weights` only, no footer | INDETERMINATE, reason `metadata schema not recognised`; the drift reason appears in `/status` |
+| T29 | 12 temps for 4 filaments with `process_flow_support` of 3 variants, head type the third | third entry of each group used |
+| T30 | pause mode, then the recorded decay71 version changes | mode reported as observe until re-armed |
 
 Behaviour (respx-mocked Moonraker):
 
