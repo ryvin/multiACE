@@ -3,7 +3,7 @@
 This is a draft only. Post it only after the user approves the wording. To file:
 `gh issue create -R Mnemonic3D/Snorca-MultiAce --title "<title>" -F <body section saved to a file>`.
 The request itself does not depend on versions. Three things in the draft do, and were true on
-2026-12-21 at Snorca `6151d262e8`. Re-check each against the latest Snorca `main` before filing:
+2026-12-21 at Snorca-MultiAce `6151d262e8`. Re-check each against the latest Snorca-MultiAce `main` before filing:
 
 - **Section 1 is still needed:** no temperature or volumetric check has been added
   (search `src/slic3r/Utils/MultiACE.cpp` and the `Snorca*` files for `volumetric`). If one has, drop section 1.
@@ -43,7 +43,7 @@ detector uses), extruding at the purge position with the order 200 → 220 → 2
 So at 200 °C the head works about 2.7× harder at 3 mm/s and about 1.4× harder at 8 mm/s, and the
 result repeats within 3%.
 
-**Request:** Snorca already knows each tool's nozzle and filament when it plans a print, and it
+**Request:** Snorca-MultiAce already knows each tool's nozzle and filament when it plans a print, and it
 already warns about PLA/PETG mixes (`b3b60520bd`). Could it also warn before sending when, for a
 tool:
 

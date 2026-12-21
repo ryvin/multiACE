@@ -80,7 +80,7 @@ the slicer was allowed to ask for.
 So the cap alone does not predict the failure (40 at 220 °C is fine, and it is also what
 Snapmaker's own HF PLA profiles ship: `Snapmaker PLA Matte @U1.json` and
 `Snapmaker PLA SnapSpeed @U1.json` carry `nozzle_temperature [215|220, 220]` with
-`filament_max_volumetric_speed [22|20, 40]` in the Snorca checkout, commit `6151d262e8`). A low
+`filament_max_volumetric_speed [22|20, 40]` in the Snorca-MultiAce checkout, commit `6151d262e8`). A low
 temperature alone does not predict it either (210/12 completed). The failure is the
 **combination**: a cap far above what that temperature can melt.
 

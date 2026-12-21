@@ -1,19 +1,21 @@
 # Snorca-MultiAce review against multiACE (2026-12-21)
 
 **Repo reviewed:** github.com/Mnemonic3D/Snorca-MultiAce at `6151d262e8` (`main`, 2026-12-17). It is an
-AGPL-3.0 fork of OrcaSlicer/Snapmaker Orca. The review was read-only; nothing was installed on Davinci-U1.
+AGPL-3.0 fork of OrcaSlicer/Snapmaker Orca.
+
+**Naming.** "Snorca" is the common nickname for **stock Snapmaker Orca**, the slicer this rig uses. These docs always write **Snorca-MultiAce** for the Mnemonic3D fork and **Snapmaker Orca** for the stock slicer, and never use bare "Snorca".
 
 **Snapshot this review was taken against.** Every "as of" below means this set:
 
 | Thing | State on 2026-12-21 |
 |---|---|
-| Snorca | `main` at `6151d262e8`; release v17 = tag `v2.4.1-snorca.17` (`420c9cf244`); v18 slicer and Companion downloads withdrawn |
+| Snorca-MultiAce | `main` at `6151d262e8`; release v17 = tag `v2.4.1-snorca.17` (`420c9cf244`); v18 slicer and Companion downloads withdrawn |
 | Rig firmware | PAXX `2.0.0-paxx12-23` |
 | decay71 multiACE | v2.00 on the rig; v2.01 and v2.01.1 already tagged upstream |
 | Nozzles | 0.4 high-flow on all four heads since 12-08 |
 | Slicer in use | Snapmaker Orca |
 
-File:line citations are pinned to Snorca `6151d262e8` and decay71 v2.00. They will drift; re-find by symbol.
+File:line citations are pinned to Snorca-MultiAce `6151d262e8` and decay71 v2.00. They will drift; re-find by symbol.
 
 **How to read the verdicts.** Each one is a durable rule, then the fact that currently triggers it. The
 rule outlives upgrades. The fact does not: check it again when a row in [Re-check triggers](#re-check-triggers) fires.
@@ -81,21 +83,21 @@ These are readable Python patches to decay71 and PAXX files, so rule 2a does not
   declines it. Then the choice is between a local patch and going without, and it should be made
   per feature.
 
-### 3. Snorca has no temperature or volumetric check
+### 3. Snorca-MultiAce has no temperature or volumetric check
 
 - **Rule:** a profile guard belongs where every print passes, which is the printer. A check in one
   slicer covers only prints sent from that slicer. So the decision to build `profileguard` does not
-  depend on what Snorca checks.
+  depend on what Snorca-MultiAce checks.
 - **As of `6151d262e8`:** the only related check is a PLA/PETG mix warning (`b3b60520bd`). The Head 4
   profile (200 °C with a 30 mm³/s cap) would have passed.
-- **If Snorca adds such a check,** it becomes a useful second layer for prints sent from Snorca, and
+- **If Snorca-MultiAce adds such a check,** it becomes a useful second layer for prints sent from Snorca-MultiAce, and
   section 1 of the draft upstream issue is dropped. The plugin stays.
 
 ### 4. Licence
 
-- **Rule:** AGPL-3.0 code cannot be copied into this GPL-3.0 repo. Anything taken from Snorca is
+- **Rule:** AGPL-3.0 code cannot be copied into this GPL-3.0 repo. Anything taken from Snorca-MultiAce is
   re-implemented from its observed behaviour, not from its source or patch text.
-- **As of `6151d262e8`:** Snorca is AGPL-3.0. Re-check only if either project relicenses.
+- **As of `6151d262e8`:** Snorca-MultiAce is AGPL-3.0. Re-check only if either project relicenses.
 
 ## Decisions taken
 
@@ -105,16 +107,16 @@ All three were taken on 2026-12-21 against the snapshot above.
   other three features it stands until one of the flip conditions in the deep dive is met (2b).
 - We build our own guardrail as a sidecar plugin (`profileguard`, design linked above). This follows
   from rule 3 and does not expire.
-- The upstream feature request to Snorca is drafted. It will be filed after the user approves the
-  wording, and re-checked against Snorca `main` first.
+- The upstream feature request to Snorca-MultiAce is drafted. It will be filed after the user approves the
+  wording, and re-checked against Snorca-MultiAce `main` first.
 
 ## Re-check triggers
 
 | Trigger | What to re-verify | How |
 |---|---|---|
-| Snorca ships a release after v17, or un-withdraws v18 | Printer client still HTTP-only (verdict 1); temperature/volumetric check added? (3); slot override still one slot? | `git fetch --tags`; search `src/slic3r/Utils/MultiACE.cpp` for URL paths and for `volumetric`; read `SnorcaFilamentSync.hpp` `normalize()` |
-| Snorca publishes source for `libace-label.so` | Whether 2a can be reopened | Search the repo for the library's log strings; rebuild and compare sha256 with the shipped file |
+| Snorca-MultiAce ships a release after v17, or un-withdraws v18 | Printer client still HTTP-only (verdict 1); temperature/volumetric check added? (3); slot override still one slot? | `git fetch --tags`; search `src/slic3r/Utils/MultiACE.cpp` for URL paths and for `volumetric`; read `SnorcaFilamentSync.hpp` `normalize()` |
+| Snorca-MultiAce publishes source for `libace-label.so` | Whether 2a can be reopened | Search the repo for the library's log strings; rebuild and compare sha256 with the shipped file |
 | PAXX build 24 or later is installed | 2b only: the installer's PAXX pin may now match. 2a is unchanged | On the printer: `sha256sum /home/lava/klipper/klippy/extras/print_task_config.py /usr/bin/gui`; compare with `TASK_CONFIG_SHA` and `SCREEN_GUI` in the payload |
-| decay71 is upgraded past v2.00 | 2b: the installer will refuse unless Snorca added the new version. Also whether upstream now covers a Companion feature | `KNOWN` and `RELEASES` in the payload; the deep dive's per-feature checks |
-| Snapmaker Orca is replaced by Snorca as the slicer | 2b: per-tool PA and gzip upload become relevant | Deep dive sections 1 and 4 |
+| decay71 is upgraded past v2.00 | 2b: the installer will refuse unless Snorca-MultiAce added the new version. Also whether upstream now covers a Companion feature | `KNOWN` and `RELEASES` in the payload; the deep dive's per-feature checks |
+| Snapmaker Orca is replaced by Snorca-MultiAce as the slicer | 2b: per-tool PA and gzip upload become relevant | Deep dive sections 1 and 4 |
 | Either project changes licence | Verdict 4 | `LICENSE.txt` in both repos |

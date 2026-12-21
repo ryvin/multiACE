@@ -1,7 +1,7 @@
-# Snorca "Patch Installer 18 Companion": feature-by-feature build/skip review
+# Snorca-MultiAce "Patch Installer 18 Companion": feature-by-feature build/skip review
 
 Date: 2026-12-21
-Scope: read-only review of `ace-label-installer/` in Mnemonic3D/Snorca-MultiAce at `6151d262e8` (2026-12-17), compared with decay71/multiACE v2.00 and the Davinci-U1 rig. Nothing was run from the Snorca clone and the printer was not contacted.
+Scope: read-only review of `ace-label-installer/` in Mnemonic3D/Snorca-MultiAce at `6151d262e8` (2026-12-17), compared with decay71/multiACE v2.00 and the Davinci-U1 rig. Nothing was run from the Snorca-MultiAce clone and the printer was not contacted.
 
 Path shorthand used below:
 
@@ -12,7 +12,7 @@ Path shorthand used below:
 
 ## Snapshot and how to read this
 
-Everything here was true on **2026-12-21 for Snorca `6151d262e8`, decay71 v2.00 and a rig on PAXX `2.0.0-paxx12-23`** with two ACEs in multi mode, 0.4 high-flow nozzles and Snapmaker Orca as the slicer. File:line citations are pinned to those two trees and will drift.
+Everything here was true on **2026-12-21 for Snorca-MultiAce `6151d262e8`, decay71 v2.00 and a rig on PAXX `2.0.0-paxx12-23`** with two ACEs in multi mode, 0.4 high-flow nozzles and Snapmaker Orca as the slicer. File:line citations are pinned to those two trees and will drift.
 
 Each recommendation is split into the part that holds across versions (**rule**) and the fact that currently decides it (**as of**), with the condition that reverses it (**flips if**) and a read-only **check**. Only one "skip" below rests on a rule alone (`screen`). The others are "not needed on today's rig", and say what would change that.
 
@@ -34,14 +34,14 @@ As of the snapshot, build none of it. Two items are worth sending upstream to de
 | `compat`: direct-feed route | Lets preflight run on a printer with no connected ACE (hand-fed heads). | Skip for now. | **Rig configuration:** it activates only when every ACE is disconnected or absent. | The rig is run with all ACEs unplugged and prints go through preflight. | n/a |
 | `compat`: skip disconnected ACEs in preflight (a bug fix bundled in the patch) | Stops a disconnected ACE's stale slot data from being planned into a print. | Upstream issue to decay71. | **Snapshot:** still unfixed in v2.00, v2.01.1 and `decay71/main` `ce7017c`. Relevance to the rig is plausible, not confirmed. | decay71 fixes it (drop the issue), or preflight is never used here (low priority). | 1 h |
 | `speed`: faster direct-feed preparation | Skips most of the g-code rewrite when every filament is hand-fed. | Skip for now. | **Rig configuration:** it triggers only when no ACE slot is used. | Same as direct-feed, and preparation time is measured to be a problem. | n/a |
-| `gzip`: compressed uploads | Adds a gzip upload endpoint that only the Snorca slicer calls. | Skip for now. If needed, ask decay71 first (R2). | **Snapshot only:** the slicer is Snapmaker Orca, so nothing calls the endpoint. | Snorca becomes the slicer, or large files are sent through the Cloudflare tunnel. | Upstream issue: 1 h. Own sidecar: 1-2 days. |
+| `gzip`: compressed uploads | Adds a gzip upload endpoint that only the Snorca-MultiAce slicer calls. | Skip for now. If needed, ask decay71 first (R2). | **Snapshot only:** the slicer is Snapmaker Orca, so nothing calls the endpoint. | Snorca-MultiAce becomes the slicer, or large files are sent through the Cloudflare tunnel. | Upstream issue: 1 h. Own sidecar: 1-2 days. |
 | `screen`: touchscreen "ACE" label | Draws the word "ACE" under toolhead icons by preloading a binary into the stock GUI. | Do not install. | **Rule R1.** The firmware build is irrelevant to this. | Source is published and the binary can be rebuilt from it. | n/a |
 
 Facts about the Companion as a whole, as of `6151d262e8`:
 
 - Its README says "The Patch Installer 18 Companion Windows and Linux downloads were withdrawn" (`SN/ace-label-installer/README.md:3`), and `SN/docs/snorca-guide.md:9` says the version 18 slicer was withdrawn too. The reason is not stated.
 - The installer needs root SSH with a password and shows the host key fingerprint for acceptance on first connection, kept for that run only (`SN/ace-label-installer/src/printer.go:140,194-234`).
-- It is pinned by hash to decay71 1.97/2.00 and the PAXX build 24 `print_task_config.py` (`PAY/pressure-advance.py:21,115`; `KNOWN` at `PAY/unified.py:14`), and refuses anything else. On the rig that means: refused today (build 23); accepted after a move to build 24 while decay71 stays at 2.00; refused again after any decay71 upgrade until Snorca adds that version. A hash-pinned patcher ties the upgrade schedule of two upstreams to a third party, which is the general case for R2.
+- It is pinned by hash to decay71 1.97/2.00 and the PAXX build 24 `print_task_config.py` (`PAY/pressure-advance.py:21,115`; `KNOWN` at `PAY/unified.py:14`), and refuses anything else. On the rig that means: refused today (build 23); accepted after a move to build 24 while decay71 stays at 2.00; refused again after any decay71 upgrade until Snorca-MultiAce adds that version. A hash-pinned patcher ties the upgrade schedule of two upstreams to a third party, which is the general case for R2.
 
 ## 1. `compat`: per-tool Pressure Advance
 
@@ -56,7 +56,7 @@ So the choice is all-or-nothing: calibrate every used head, or use the slicer's 
 
 The patch changes four things:
 
-1. **Per-head gate.** `SET_PRESSURE_ADVANCE` is dropped only for heads whose bit is set in `print_task_config['flow_calib_extruders']`. Other heads keep the slicer's PA, but only when the open file carries a Snorca marker on line 3 (`PAY/multiace-pressure-advance-2.00.patch:454-470` for PAXX `extruder.py`, `PAY/multiace-pressure-advance-2.00-ace.patch:64-82` for decay71 `extruder_ace.py`).
+1. **Per-head gate.** `SET_PRESSURE_ADVANCE` is dropped only for heads whose bit is set in `print_task_config['flow_calib_extruders']`. Other heads keep the slicer's PA, but only when the open file carries a Snorca-MultiAce marker on line 3 (`PAY/multiace-pressure-advance-2.00.patch:454-470` for PAXX `extruder.py`, `PAY/multiace-pressure-advance-2.00-ace.patch:64-82` for decay71 `extruder_ace.py`).
 2. **Two new G-code commands** (`...2.00.patch:393-452`). `SNORCA_CHECK_PA_HEADS` errors out if the file's head mask differs from the live preferences. `SNORCA_CALIBRATE_LOADED_TOOL` runs `FLOW_CALIBRATE` only if the head is active and its filament sensor reports filament.
 3. **Preflight plumbing.** `/api/preflight/print` accepts `flow_cal_heads` (`...2.00.patch:166-172,174-198`), and `preflight_core.py` writes `FLOW_CALIBRATE_EXTRUDERS=<mask>` into the preferences line and the check command into the file header (`...2.00.patch:239-250,320-389`).
 4. **Capability probe.** `/api/snorca/pa-version` and a `flow_cal_heads_supported` field in the preflight report (`...2.00.patch:92-100,178-188`). The slicer reads that field at `SN/src/slic3r/Utils/MultiACE.cpp:1127-1148`.
@@ -76,7 +76,7 @@ As of the 2026-12-18 logs, no evidence that it does. This is a fact about how th
 - `LOGS/klippylogs_klippy.log*` contain 18 `print_task_config` dumps. All 18 show `'flow_calibrate': False`.
 - The same logs have 2,127 `extruderN: pressure_advance: ...` lines (502 + 912 + 713), for example `extruder3: pressure_advance: 0.024000`. That is the slicer's PA being applied.
 - `pa_sync = true` appears in the logged config.
-- The six most recent jobs in `ts/jobs.json` were all sliced by Snapmaker Orca, and the three captured file heads start with the plain Orca header, not a multiACE preflight header. So the Snorca per-tool PA dialog is not in use.
+- The six most recent jobs in `ts/jobs.json` were all sliced by Snapmaker Orca, and the three captured file heads start with the plain Orca header, not a multiACE preflight header. So the Snorca-MultiAce per-tool PA dialog is not in use.
 
 Caveat: these logs were copied on 2026-12-18 around the v2.00 upgrade, so they mostly reflect 1.27b-era prints.
 
@@ -117,7 +117,7 @@ Stock decay71 preflight returns HTTP 409 "no slots are loaded on the printer" wh
 
 ### Disconnected-ACE fix (worth upstreaming)
 
-One hunk is a genuine bug fix unrelated to Snorca. Stock `_live_slots_async` skips an ACE only when it has no presence sensor (`D200/web/backend/main.py:1366`). The patch also skips units with `connected is False` or `unit_present is False`, with the comment "Disconnected units can retain RFID and override data from their last poll" (`...2.00.patch:12-21`).
+One hunk is a genuine bug fix unrelated to Snorca-MultiAce. Stock `_live_slots_async` skips an ACE only when it has no presence sensor (`D200/web/backend/main.py:1366`). The patch also skips units with `connected is False` or `unit_present is False`, with the comment "Disconnected units can retain RFID and override data from their last poll" (`...2.00.patch:12-21`).
 
 Relevance to the rig: the project memory records a failure mode where a USB hub reset leaves one ACE on a dead handle with stale `ready` state. A preflight run in that state could plan a print onto slots of an ACE that is not reachable. This is inference; it has not been observed on the rig, and it only matters if decay71 preflight is used to start prints.
 
@@ -155,15 +155,15 @@ Stock `/api/preflight` takes a multipart upload and reads the whole file into me
 
 The patch adds `GET` and `POST /api/preflight/gzip-v1` (`PAY/receiver-variants.json`, patch for stock 2.00). The POST takes a raw gzip body with `X-Snorca-Size` and `X-Snorca-Sha256` headers, inflates it in 64 KiB blocks straight to disk, enforces size limits and verifies the SHA-256. It then runs the same preflight as the stock endpoint.
 
-Only the Snorca slicer calls it: it probes the endpoint for files of 256 KiB or more and falls back to the stock upload when the probe fails (`SN/src/slic3r/Utils/MultiACE.cpp:1026-1082`).
+Only the Snorca-MultiAce slicer calls it: it probes the endpoint for files of 256 KiB or more and falls back to the stock upload when the probe fails (`SN/src/slic3r/Utils/MultiACE.cpp:1026-1082`).
 
-So the benefit is fewer bytes on the wire and lower peak memory in the web backend, for Snorca users.
+So the benefit is fewer bytes on the wire and lower peak memory in the web backend, for Snorca-MultiAce users.
 
 ### Does the rig have the problem?
 
-Not as of the snapshot. Nothing in use calls this endpoint: all 40 jobs in `ts/jobs.json` report `slicer = SnapmakerOrca` in their Moonraker metadata. (Snorca is a fork of Snapmaker Orca and may report the same name, so the stronger evidence is the six most recent jobs, whose captured headers are plain Orca.) The recent jobs are 26-44 MB, which is small on a wired LAN.
+Not as of the snapshot. Nothing in use calls this endpoint: all 40 jobs in `ts/jobs.json` report `slicer = SnapmakerOrca` in their Moonraker metadata. (Snorca-MultiAce is a fork of Snapmaker Orca and may report the same name, so the stronger evidence is the six most recent jobs, whose captured headers are plain Orca.) The recent jobs are 26-44 MB, which is small on a wired LAN.
 
-Two things would make it relevant: Snorca becoming the slicer, or prints being sent through the Cloudflare tunnel, where large request bodies are slower and may hit a body-size limit. Neither is the case today (the second is inference from the job history, not confirmed).
+Two things would make it relevant: Snorca-MultiAce becoming the slicer, or prints being sent through the Cloudflare tunnel, where large request bodies are slower and may hit a body-size limit. Neither is the case today (the second is inference from the job history, not confirmed).
 
 ### Recommendation
 
@@ -194,21 +194,21 @@ This is a fact about today's firmware and it is **not** the reason for the recom
 **Yes for filament identity. No for new text or widgets.**
 
 - **Yes, as of decay71 v2.00: filament type, colour, vendor and subtype per head.** decay71 already pushes each head's ACE slot identity into the stock `print_task_config` with the stock `SET_PRINT_FILAMENT_CONFIG` command, and reads the touchscreen's edits back (`D200/klipper/extras/ace_display.py:1-11`, `_push_rfid_info` at line 629, push lines at 681-782). The stock screen renders that with no injection. This is already running on the rig as part of decay71 v2.00.
-- **No, as of PAXX build 23/24: an "ACE 2 / slot 3" style label, or any new text.** No documented hook lets Klipper, Moonraker or PAXX add a widget to the stock GUI. The Snorca library's need for a hash-pinned binary and an address check is the evidence: if a supported hook existed, it would not need them.
+- **No, as of PAXX build 23/24: an "ACE 2 / slot 3" style label, or any new text.** No documented hook lets Klipper, Moonraker or PAXX add a widget to the stock GUI. The Snorca-MultiAce library's need for a hash-pinned binary and an address check is the evidence: if a supported hook existed, it would not need them.
 - **Open alternative for a full ACE view on the printer:** replace the stock GUI with HelixScreen. PAXX supports this as a config choice (`[components] gui: helixscreen`, referenced at `PAY/40-ace-label.sh:8,14`), and decay71's README points to a HelixScreen fork with multiACE support (`git show v2.00:README.md` lines 314-320). This project already has its own HelixScreen integration work (SP1-SP3 specs under `docs/superpowers/`).
 
 ### Recommendation
 
 **Do not install. This is the one recommendation here that rests on a rule (R1) and not on the snapshot.** The library has no source, runs inside the touchscreen process, and draws into the GUI at addresses checked against one specific binary. No firmware or decay71 upgrade changes that.
 
-It flips only if Snorca publishes the source and the shipped binary can be rebuilt from it. Then it is an ordinary judgement: a cosmetic label against a preload that must be rebuilt for every GUI build. If PAXX adds a supported way to put text on the stock screen, the preload is unnecessary and the question goes away.
+It flips only if Snorca-MultiAce publishes the source and the shipped binary can be rebuilt from it. Then it is an ordinary judgement: a cosmetic label against a preload that must be rebuilt for every GUI build. If PAXX adds a supported way to put text on the stock screen, the preload is unnecessary and the question goes away.
 
 If on-printer ACE visibility is wanted, the open route as of the snapshot is the existing HelixScreen track.
 
 ## Decisions for the user
 
-1. **File the disconnected-ACE preflight issue with decay71?** It is the one finding that could affect this rig, and it is still open upstream as of `ce7017c`. A draft would go under `docs/superpowers/specs/` first, like the existing Snorca draft.
-2. **Is Snorca going to replace Snapmaker Orca here?** This is the input most of the "skip for now" answers hang on. If yes, per-tool PA and gzip become relevant, and both go to decay71 first (R2). If no, they stay skipped.
+1. **File the disconnected-ACE preflight issue with decay71?** It is the one finding that could affect this rig, and it is still open upstream as of `ce7017c`. A draft would go under `docs/superpowers/specs/` first, like the existing Snorca-MultiAce draft.
+2. **Is Snorca-MultiAce going to replace stock Snapmaker Orca here?** This is the input most of the "skip for now" answers hang on. If yes, per-tool PA and gzip become relevant, and both go to decay71 first (R2). If no, they stay skipped.
 3. **Run the two read-only checks** (`print_task_config` query in section 1, and `sha256sum /usr/bin/gui`) the next time the printer is reachable, to turn the two inferences into facts.
 
 ## Re-check triggers
@@ -218,9 +218,9 @@ If on-printer ACE visibility is wanted, the open route as of the snapshot is the
 | Flow calibration is turned on for a print | Per-tool PA (section 1): is any used head unchecked? | The `print_task_config` query in section 1, during or right after the print |
 | decay71 is upgraded past v2.00, or before filing either upstream issue | Has upstream closed the per-head PA gate or the disconnected-ACE gap? Did `pa_sync`, `ace_display.py` or the nginx overwrite change? | The two `rg`/`git show` commands in sections 1 and 2 against the new tag |
 | PAXX build 24 or later is installed | The installer's PAXX pin may now match (not a reason to install); whether the new build accepts `FLOW_CALIBRATE_EXTRUDERS=`; whether a supported screen hook exists | `sha256sum /usr/bin/gui /home/lava/klipper/klippy/extras/print_task_config.py`; `grep -n FLOW_CALIBRATE_EXTRUDERS` on that file; PAXX release notes |
-| Snorca becomes the slicer, or prints start going through the Cloudflare tunnel | gzip upload (section 4), per-tool PA dialog (section 1) | Read a recent file's first lines for the Snorca marker on line 3. The metadata `slicer` field alone may not tell the two apart (section 4) |
+| Snorca-MultiAce becomes the slicer, or prints start going through the Cloudflare tunnel | gzip upload (section 4), per-tool PA dialog (section 1) | Read a recent file's first lines for the Snorca-MultiAce marker on line 3. The metadata `slicer` field alone may not tell the two apart (section 4) |
 | An ACE is removed, or a head is hand-fed with all ACEs unplugged | Direct-feed route and `speed` (sections 2 and 3) | The `/multiace/api/state` query in section 2 |
-| Snorca ships a new Companion or publishes `libace-label.so` source | Hash pins (`KNOWN`, `TASK_CONFIG_SHA`, `SCREEN_GUI`); whether R1 still applies to `screen` | Read `PAY/unified.py` and `PAY/pressure-advance.py`; rebuild and compare sha256 |
+| Snorca-MultiAce ships a new Companion or publishes `libace-label.so` source | Hash pins (`KNOWN`, `TASK_CONFIG_SHA`, `SCREEN_GUI`); whether R1 still applies to `screen` | Read `PAY/unified.py` and `PAY/pressure-advance.py`; rebuild and compare sha256 |
 | Nozzles change from 0.4 high-flow | Nothing in this document. It matters to the profileguard table only | n/a |
 
 ## Unverified items
@@ -229,6 +229,6 @@ If on-printer ACE visibility is wanted, the open route as of the snapshot is the
 - Build 23 accepts `FLOW_CALIBRATE_EXTRUDERS=` (only the status field was seen in logs).
 - The stale-ACE preflight scenario has not been reproduced.
 - Why the Companion downloads were withdrawn.
-- Only the six most recent of 40 jobs in `ts/jobs.json` had their file headers checked; all six were plain Snapmaker Orca. The metadata `slicer` field says `SnapmakerOrca` for all 40, but whether Snorca reports a different name there was not checked.
+- Only the six most recent of 40 jobs in `ts/jobs.json` had their file headers checked; all six were plain Snapmaker Orca. The metadata `slicer` field says `SnapmakerOrca` for all 40, but whether Snorca-MultiAce reports a different name there was not checked.
 - The `connected` / `unit_present` field names in the `/multiace/api/state` query were taken from the patch hunk, not from a live response.
 - The log evidence predates or straddles the v2.00 upgrade on 2026-12-18.
