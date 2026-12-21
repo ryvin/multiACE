@@ -1,7 +1,7 @@
 # Snorca-MultiAce review against multiACE (2026-12-21)
 
 **Repo reviewed:** github.com/Mnemonic3D/Snorca-MultiAce at `6151d262e8` (`main`, 2026-12-17). It is an
-AGPL-3.0 fork of OrcaSlicer/Snapmaker Orca.
+AGPL-3.0 fork of OrcaSlicer/Snapmaker Orca. The review was read-only; nothing was installed on Davinci-U1.
 
 **Naming.** "Snorca" is the common nickname for **stock Snapmaker Orca**, the slicer this rig uses. These docs always write **Snorca-MultiAce** for the Mnemonic3D fork and **Snapmaker Orca** for the stock slicer, and never use bare "Snorca".
 
