@@ -138,7 +138,7 @@ def test_unknown_loaded_when_occupied_no_desired():
 
 def test_verified_when_rfid_matches_desired():
     rows = reconcile_slots({"0_3": _WHITE},
-                           _obs(0, [_slot(3, "ready", material="PLA", color="#F8F8FF", rfid=1)]))
+                           _obs(0, [_slot(3, "ready", material="PLA", color="#F8F8FF", rfid=2)]))
     assert rows[0]["recon_state"] == "VERIFIED"
 
 def test_asserted_when_occupied_desired_no_rfid_identity():
@@ -148,9 +148,23 @@ def test_asserted_when_occupied_desired_no_rfid_identity():
 
 def test_conflict_when_rfid_disagrees():
     rows = reconcile_slots({"0_3": _WHITE},
-                           _obs(0, [_slot(3, "ready", material="PETG", color="#000000", rfid=1)]))
+                           _obs(0, [_slot(3, "ready", material="PETG", color="#000000", rfid=2)]))
     assert rows[0]["recon_state"] == "CONFLICT"
 
 def test_empty_when_neither():
     rows = reconcile_slots({}, _obs(0, [_slot(1, "empty")]))
     assert rows[0]["recon_state"] == "EMPTY"
+
+
+def test_untagged_spool_with_a_label_is_not_called_verified():
+    # rfid 1 = "spool present, no tag recognised"; decay71 still shows the label.
+    rows = reconcile_slots({"0_3": _WHITE},
+                           _obs(0, [_slot(3, "ready", material="PLA", color="#F8F8FF", rfid=1)]))
+    assert rows[0]["recon_state"] == "ASSERTED"
+
+
+def test_tag_is_compared_not_the_label_on_top_of_it():
+    # An override hides the tag in material/color; rfid_data keeps what it said.
+    s = {**_slot(3, "ready", material="PLA", color="#F8F8FF", rfid=2),
+         "rfid_data": {"material": "PETG", "color": "#000000"}}
+    assert reconcile_slots({"0_3": _WHITE}, _obs(0, [s]))[0]["recon_state"] == "CONFLICT"

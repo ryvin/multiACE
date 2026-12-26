@@ -9,10 +9,13 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
 import httpx
+
+from .tag_uid import display_uid, normalize_uid
 
 log = logging.getLogger("filamenthub.spoolman")
 
@@ -36,6 +39,20 @@ def _decode_fh(raw) -> dict:
         except (ValueError, TypeError):
             return {}
     return val if isinstance(val, dict) else {}
+
+
+def _decode_scalar(raw) -> str:
+    """Text extra field holding a scalar: normally one layer of JSON quoting,
+    sometimes two or none."""
+    val = raw
+    for _ in range(3):
+        if not isinstance(val, str):
+            return ""
+        try:
+            val = json.loads(val)
+        except ValueError:
+            return val
+    return val if isinstance(val, str) else ""
 
 
 def _encode_fh(fh: dict) -> str:
@@ -164,6 +181,7 @@ class SpoolmanClient:
                         location = {"ace": int(loc.get("ace", 0)), "slot": int(loc["slot"])}
                 except (ValueError, TypeError, KeyError, AttributeError):
                     pass
+            card_uid = _decode_scalar((sp.get("extra") or {}).get("card_uid"))
             out.append({
                 "spool_id": int(sp["id"]),
                 "name": fil.get("name"),
@@ -172,6 +190,8 @@ class SpoolmanClient:
                 "vendor": vendor,
                 "weight_remaining_g": sp.get("remaining_weight"),
                 "location": location,
+                "card_uid": normalize_uid(card_uid),
+                "virtual_tag": card_uid.upper().startswith("VIRT-"),
             })
         return out
 
@@ -206,6 +226,23 @@ class SpoolmanClient:
         }
         presp = await client.patch(f"{self._base}/api/v1/spool/{spool_id}", json=patch)
         presp.raise_for_status()
+
+    async def set_card_uid(self, spool_id: int, uid: str, *,
+                           clear_from: Sequence[int] = ()) -> None:
+        """Make ``uid`` the RFID tag of ``spool_id``. Spools in ``clear_from``
+        give up their claim first; if that fails nothing is linked, so a tag
+        never ends up on two spools."""
+        async with httpx.AsyncClient(timeout=self._timeout) as client:
+            for other in clear_from:
+                await self._patch_card_uid(client, other, "")
+            await self._patch_card_uid(client, spool_id, display_uid(uid))
+
+    async def _patch_card_uid(self, client, spool_id: int, value: str) -> None:
+        url = f"{self._base}/api/v1/spool/{spool_id}"
+        resp = await client.get(url)
+        resp.raise_for_status()
+        extra = {**(resp.json().get("extra") or {}), "card_uid": json.dumps(value)}
+        (await client.patch(url, json={"extra": extra})).raise_for_status()
 
     async def assign_spool(self, spool_id: int, ace: int, slot: int) -> dict:
         """Bind a spool to (ace, slot) on this printer — the same effect as an

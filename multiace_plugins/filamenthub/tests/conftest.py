@@ -13,6 +13,7 @@ def cfg(tmp_path_factory):
         port=8089,
         ace_state_url="http://fh.test/fleet/api/ace-state",
         desired_state_path=str(tmp_path_factory.mktemp("desired") / "d.json"),
+        tags_state_path=str(tmp_path_factory.mktemp("tags") / "t.json"),
     )
 
 @pytest.fixture

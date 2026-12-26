@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Iterable
 
 from .mapping import ace_state_row_to_override, normalize_color
+from .tag_observe import RFID_READ
 
 
 def _parse_key(key: str) -> tuple[int, int] | None:
@@ -87,12 +88,14 @@ def reconcile_slots(desired: dict[str, dict],
         d = desired.get(f"{ace}_{slot}")
         o = observed.get((ace, slot))
         occupied = bool(o) and o.get("state") != "empty"
-        rfid_identity = bool(o) and o.get("rfid") == 1 and bool(
-            (o.get("material") or "") or (o.get("color") or ""))
+        # What the tag itself said; decay71 shows an override on top of it.
+        tag = (o.get("rfid_data") if o and isinstance(o.get("rfid_data"), dict) else o) or {}
+        rfid_identity = bool(o) and o.get("rfid") == RFID_READ and bool(
+            (tag.get("material") or "") or (tag.get("color") or ""))
         if occupied and d:
             if rfid_identity:
-                mat_ok = (o.get("material") or "") == (d.get("material") or "")
-                col_ok = normalize_color(o.get("color")) == normalize_color(d.get("color"))
+                mat_ok = (tag.get("material") or "") == (d.get("material") or "")
+                col_ok = normalize_color(tag.get("color")) == normalize_color(d.get("color"))
                 state = "VERIFIED" if (mat_ok and col_ok) else "CONFLICT"
             else:
                 state = "ASSERTED"

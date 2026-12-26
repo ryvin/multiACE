@@ -16,6 +16,8 @@ from .reconcile import plan_reconcile, reconcile_slots
 from .filaments import (create_spool_from_filament, fetch_filaments,
                         filament_summary, list_filaments)
 
+from .tag_routes import register_tag_routes
+
 log = logging.getLogger("filamenthub.plugin")
 
 MANIFEST = {"name": "filamenthub", "label": "FilamentHub",
@@ -95,9 +97,13 @@ def create_app(cfg: Config) -> FastAPI:
                 detail="multiACE slot-override failed (FilamentHub already updated)")
         return location, payload, override
 
-    def _record_desired(payload: dict, *, spool_id, filament_id) -> None:
+    def _record_desired(payload: dict, *, spool_id, filament_id, tag_uid=None) -> None:
         entry = dict(payload, spool_id=spool_id, filament_id=filament_id)
-        merged = dict(load_desired(cfg.desired_state_path))
+        if tag_uid:
+            entry["tag_uid"] = tag_uid
+        # A spool is in one place: drop the slot it was recorded in before.
+        merged = {k: v for k, v in load_desired(cfg.desired_state_path).items()
+                  if spool_id is None or v.get("spool_id") != spool_id}
         merged[f"{payload['ace']}_{payload['slot']}"] = entry
         save_desired(cfg.desired_state_path, cfg.printer_id, merged)
 
@@ -106,6 +112,8 @@ def create_app(cfg: Config) -> FastAPI:
         location, payload, override = await _assign_spool(req.spool_id, req.ace, req.slot)
         _record_desired(payload, spool_id=req.spool_id, filament_id=None)
         return {"ok": True, "location": location, "override": override}
+
+    register_tag_routes(app, cfg, _assign_spool, _record_desired)
 
     @app.get("/filaments")
     async def filaments():
@@ -189,7 +197,7 @@ def create_app(cfg: Config) -> FastAPI:
             state = await ma.get_state()
             observed_ok = True
         except Exception as e:  # noqa: BLE001 - degrade to desired-only view
-            log.warning("plugin-api/state fetch failed: %s", e)
+            log.warning("multiACE state fetch failed: %s", e)
             state, observed_ok = {}, False
         return {"slots": reconcile_slots(desired, state.get("aces", [])),
                 "observed_ok": observed_ok}

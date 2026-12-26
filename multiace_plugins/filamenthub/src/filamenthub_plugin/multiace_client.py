@@ -77,7 +77,10 @@ class MultiAceClient:
             return r.json().get("overrides", {})
 
     async def get_state(self) -> dict:
+        """decay71's dashboard state. Not ``/api/plugin-api/state``: that alias
+        answers 500 on every call in v2.00 (it calls ``get_state()`` without the
+        ``request`` argument the function gained); both share one shape."""
         async with httpx.AsyncClient(timeout=self._timeout) as c:
-            r = await c.get(f"{self._base}/api/plugin-api/state")
+            r = await c.get(f"{self._base}/api/state")
             r.raise_for_status()
             return r.json()

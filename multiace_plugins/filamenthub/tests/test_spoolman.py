@@ -230,3 +230,49 @@ async def test_assign_does_not_mutate_get_response_extra():
     _mock_single(7, extra)
     await _client().assign_spool(7, ace=1, slot=2)
     assert extra == snapshot
+
+
+# ---- tags (extra.card_uid) ------------------------------------------------
+
+def _with_uid(spool_id, raw):
+    return {**_spool(spool_id), "extra": {"card_uid": raw}}
+
+
+@respx.mock
+@pytest.mark.asyncio
+async def test_list_spools_reads_tag_ids():
+    respx.get("http://fh.test/api/v1/spool").mock(return_value=httpx.Response(200, json=[
+        _with_uid(1, json.dumps("04:22:52:51:c8:2a:81")),
+        _with_uid(2, json.dumps(json.dumps("04225251C82A82"))),
+        _with_uid(3, json.dumps("VIRT-AB12CD34")),
+        _with_uid(4, json.dumps("")), _with_uid(5, "04:22:52:51:c8:2a:85"), _spool(6)]))
+    got = {s["spool_id"]: (s["card_uid"], s["virtual_tag"])
+           for s in await _client().list_spools()}
+    assert got == {1: ("04225251C82A81", False), 2: ("04225251C82A82", False),
+                   3: (None, True), 4: (None, False), 5: ("04225251C82A85", False),
+                   6: (None, False)}
+
+
+@respx.mock
+@pytest.mark.asyncio
+async def test_set_card_uid_keeps_every_other_field():
+    keep = {"filamenthub": json.dumps(json.dumps({"location": None})),
+            "tags": '"x"', "pressure_advance_matrix": '"y"'}
+    respx.get("http://fh.test/api/v1/spool/7").mock(return_value=httpx.Response(
+        200, json={"id": 7, "extra": {**keep, "card_uid": json.dumps("VIRT-1A2B3C4D")}}))
+    route = respx.patch("http://fh.test/api/v1/spool/7").mock(return_value=httpx.Response(200))
+    await _client().set_card_uid(7, "04225251C82A81")
+    sent = json.loads(route.calls.last.request.content)
+    assert sent == {"extra": {**keep, "card_uid": json.dumps("04:22:52:51:c8:2a:81")}}
+
+
+@respx.mock
+@pytest.mark.asyncio
+async def test_set_card_uid_stops_if_the_old_claim_cannot_be_cleared():
+    respx.get("http://fh.test/api/v1/spool/8").mock(
+        return_value=httpx.Response(200, json={"id": 8, "extra": {}}))
+    respx.patch("http://fh.test/api/v1/spool/8").mock(return_value=httpx.Response(500))
+    target = respx.patch("http://fh.test/api/v1/spool/7").mock(return_value=httpx.Response(200))
+    with pytest.raises(httpx.HTTPError):
+        await _client().set_card_uid(7, "04225251C82A81", clear_from=[8])
+    assert not target.called

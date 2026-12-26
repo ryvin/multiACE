@@ -12,7 +12,7 @@ from filamenthub_plugin.multiace_client import MultiAceClient
 @respx.mock
 @pytest.mark.asyncio
 async def test_get_state_returns_body():
-    respx.get("http://ma.test/api/plugin-api/state").mock(
+    respx.get("http://ma.test/api/state").mock(
         return_value=httpx.Response(200, json={"aces": [{"idx": 0, "slots": []}]}))
     body = await MultiAceClient("http://ma.test").get_state()
     assert body["aces"][0]["idx"] == 0

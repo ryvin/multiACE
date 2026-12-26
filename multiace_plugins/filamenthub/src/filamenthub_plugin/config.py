@@ -16,6 +16,7 @@ DEFAULT_PORT = 8089
 # /userdata survives reboots and firmware (PAXX) overlay wipes; /etc and
 # /home/lava do not.
 DEFAULT_DESIRED_PATH = "/userdata/filamenthub-plugin/state/desired.json"
+DEFAULT_TAGS_PATH = "/userdata/filamenthub-plugin/state/tags.json"
 
 
 @dataclass(frozen=True)
@@ -26,6 +27,7 @@ class Config:
     port: int
     ace_state_url: str
     desired_state_path: str
+    tags_state_path: str
 
 
 def load_config() -> Config:
@@ -41,4 +43,5 @@ def load_config() -> Config:
         ),
         desired_state_path=os.environ.get(
             "FILAMENTHUB_DESIRED_PATH", DEFAULT_DESIRED_PATH),
+        tags_state_path=os.environ.get("FILAMENTHUB_TAGS_PATH", DEFAULT_TAGS_PATH),
     )

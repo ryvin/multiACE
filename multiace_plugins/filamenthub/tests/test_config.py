@@ -51,7 +51,7 @@ def test_desired_state_path_override(monkeypatch):
 
 _ALL_VARS = ("FILAMENTHUB_URL", "MULTIACE_PRINTER_ID", "MULTIACE_URL",
              "FILAMENTHUB_PLUGIN_PORT", "FILAMENTHUB_ACE_STATE_URL",
-             "FILAMENTHUB_DESIRED_PATH")
+             "FILAMENTHUB_DESIRED_PATH", "FILAMENTHUB_TAGS_PATH")
 
 
 def test_deploy_defaults_when_env_unset(monkeypatch):
@@ -66,6 +66,7 @@ def test_deploy_defaults_when_env_unset(monkeypatch):
     assert cfg.port == 8089
     assert cfg.ace_state_url == "http://192.168.1.174:3000/fleet/api/ace-state"
     assert cfg.desired_state_path == "/userdata/filamenthub-plugin/state/desired.json"
+    assert cfg.tags_state_path == "/userdata/filamenthub-plugin/state/tags.json"
 
 
 def _init_script_default(text: str, var: str) -> str:
@@ -87,3 +88,4 @@ def test_init_script_defaults_match_config():
     assert _init_script_default(s66, "MULTIACE_URL") == cfgmod.DEFAULT_MULTIACE_URL
     assert _init_script_default(s66, "FILAMENTHUB_PLUGIN_PORT") == str(cfgmod.DEFAULT_PORT)
     assert _init_script_default(s66, "FILAMENTHUB_DESIRED_PATH") == cfgmod.DEFAULT_DESIRED_PATH
+    assert _init_script_default(s66, "FILAMENTHUB_TAGS_PATH") == cfgmod.DEFAULT_TAGS_PATH
