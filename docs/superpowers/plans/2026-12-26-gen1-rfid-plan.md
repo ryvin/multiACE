@@ -310,10 +310,24 @@ Unknowns to settle before phase 2 builds on route F:
 - Count spools with a real `extra.card_uid`, with a `VIRT-` one, and with none. State the list cap
   and the total separately.
 - Done when: the three counts are recorded here with the command that produced them.
+- **Result 2026-12-25** (`GET /api/v1/spool`, 176 spools, none archived): 32 with a real 7-byte UID,
+  6 with a `VIRT-` placeholder, 1 with an empty value, 137 with no field. One UID is claimed by two
+  spools, so rule R11 has a live case. UIDs are stored lower case with colons.
 
 ---
 
 ## 7. Phase 1: registry, resolver, policy (no flash)
+
+**Built 2026-12-25.** Differences from the text below, all deliberate:
+
+- State comes from `/api/state`. decay71 v2.00 answers 500 on every `/api/plugin-api/state` call
+  (the alias omits an argument `get_state()` gained). *Re-check:* a decay71 release that fixes it.
+- No `tag_auto_apply` setting and no `apply` action. Nothing in this phase runs unattended, so the
+  switch would have done nothing. Add both with the background reader in phase 3 if wanted.
+- No sightings log and no `/tags/sighting`; nothing read them. `tags.json` holds dismissed tags and
+  learned product codes. `moonraker_url` waits for the feeder station (phase 2).
+- `/tags/link` also refuses (409) to replace a spool's existing different tag without `force`.
+- Freshness (R7) is `rfid == 2`.
 
 Useful result: read a tag with a phone NFC app, paste or scan the UID in the FilamentHub tab, the
 plugin shows the spool, one tap assigns it to a slot through the existing assign path.
@@ -656,6 +670,12 @@ stock 1.3.863 [claim]; decay71's bench note is `V1.3.856 -> CV1.3.871` and back,
 until the dry run prints them.
 
 ### 8.3 The `S60klipper restart` claim
+
+**Update 2026-12-25 [live]: the script was read on the rig (PAXX `2.0.0-paxx12-23`).** It has no ACE
+step. Its pre-start check is `/home/lava/bin/systemUpgrade.sh check-restore`, which has no
+reference to `ttyACM` or an ACE; its one hook, `10-spoollink.sh`, only manages a config symlink. So
+no source we have read supports the claim. Not exercised on a flashed unit: runbook step 9 stays.
+*Re-check:* after a PAXX update.
 
 **Claim:** `/etc/init.d/S60klipper start|restart` runs the printer's update check and re-flashes
 stock ACE firmware over a modified image, wiping `/tmp` (Godless50 `REPORT-EN.md` section 6,

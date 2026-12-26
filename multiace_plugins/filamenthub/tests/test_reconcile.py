@@ -118,7 +118,8 @@ def _obs(idx, slots):
     return [{"idx": idx, "slots": slots}]
 
 def _slot(i, state, material="", color=None, rfid=0):
-    return {"idx": i, "state": state, "material": material, "color": color, "rfid": rfid}
+    return {"idx": i, "state": state, "material": material, "color": color, "rfid": rfid,
+            "rfid_data": {"material": material, "color": color} if rfid == 2 else None}
 
 _RED = {"ace": 0, "slot": 2, "spool_id": 110, "material": "PLA",
         "brand": "Snapmaker", "subtype": "SnapSpeed Red", "color": "#FF0000"}
@@ -168,3 +169,8 @@ def test_tag_is_compared_not_the_label_on_top_of_it():
     s = {**_slot(3, "ready", material="PLA", color="#F8F8FF", rfid=2),
          "rfid_data": {"material": "PETG", "color": "#000000"}}
     assert reconcile_slots({"0_3": _WHITE}, _obs(0, [s]))[0]["recon_state"] == "CONFLICT"
+
+
+def test_id_only_tag_does_not_conflict_with_the_job_colour():
+    s = {**_slot(3, "ready", material="PLA", color="#000000", rfid=2), "rfid_data": None}
+    assert reconcile_slots({"0_3": _WHITE}, _obs(0, [s]))[0]["recon_state"] == "ASSERTED"

@@ -23,6 +23,7 @@ before the defaults), then run `/etc/init.d/S66filamenthub-plugin restart`.
 | `FILAMENTHUB_PLUGIN_PORT` | `8089` | must be within decay71 `MULTIACE_PLUGIN_PORTS` (8089-8098) |
 | `FILAMENTHUB_ACE_STATE_URL` | `${FILAMENTHUB_URL}/fleet/api/ace-state` | ace-state read seam (Phase 4 puller) |
 | `FILAMENTHUB_DESIRED_PATH` | `/userdata/filamenthub-plugin/state/desired.json` | plugin-owned desired per-slot loadout (must be on `/userdata`) |
+| `FILAMENTHUB_TAGS_PATH` | `/userdata/filamenthub-plugin/state/tags.json` | dismissed tags and learned product codes |
 
 S66 sets `PYTHONPATH` to `src`, then the vendored `deps`, then
 `/home/lava/.local/lib/python3.11/site-packages` as a last resort.
@@ -57,6 +58,32 @@ If Pull reports "ace-state not enabled (watcher provider unwired)", the
 FilamentHub watcher hasn't injected its `ace_state_provider` — that's a
 FilamentHub-side fix (`ryvin/FilamentHub`), not a multiACE change.
 
+## RFID tags
+
+A tag never changes a label by itself. It suggests a spool, and every write goes through
+a step that shows the label being replaced. A label decides which backup spool a print
+switches to, so a wrong one feeds the wrong filament.
+
+- **Find by tag**: type or paste a tag ID (any NFC phone app shows it), or press **Scan
+  with phone** in Chrome on Android. Scanning needs HTTPS and the page open in its own tab.
+  A known tag offers the slots to put its spool in. An unknown one asks which spool it is on.
+- **Under a slot**: shown when the ACE itself reports a tag. Stock gen-1 firmware
+  (`V1.3.863`) reports Anycubic tags only; any other tag looks like an untagged spool.
+
+Which spool a tag belongs to is stored in FilamentHub only (`extra.card_uid`).
+`state/tags.json` holds dismissed tags and which spools a product code was used for.
+
+| Route | Purpose |
+|---|---|
+| `GET /tags/slots` | what each slot's tag suggests |
+| `GET /tags/lookup?uid=` | spool(s) carrying a tag |
+| `POST /tags/link` | put a tag on a spool; 409 if either already has another, unless `force` |
+| `POST /tags/apply` | label a slot; 409 if the tag changed, the slot feeds a head, or a different label is there, unless confirmed |
+| `POST /tags/dismiss` | stop asking about a tag in a slot |
+
+Rules and later phases: `docs/superpowers/plans/2026-12-26-gen1-rfid-plan.md`.
+UI check against simulated backends: `python tools/e2e_tags.py` (needs Playwright).
+
 ## Printer install
 
 Everything the plugin needs lives on `/userdata/filamenthub-plugin`, which survives
@@ -67,6 +94,7 @@ reboots and firmware updates:
 | `src/` | plugin code, including `static/` |
 | `deps/` | vendored fastapi, uvicorn, httpx and pydantic (copied from `/home/lava/.local`) |
 | `state/desired.json` | desired per-slot loadout |
+| `state/tags.json` | dismissed tags, learned product codes |
 | `install/` | `S66filamenthub-plugin`, `common.sh`, `install_plugin.sh`, `restore.sh` |
 | `env` | optional overrides (you create it) |
 | `backup/` | previous nginx drop-in, kept outside the nginx include dir |

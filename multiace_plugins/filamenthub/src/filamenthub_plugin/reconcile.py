@@ -88,14 +88,16 @@ def reconcile_slots(desired: dict[str, dict],
         d = desired.get(f"{ace}_{slot}")
         o = observed.get((ace, slot))
         occupied = bool(o) and o.get("state") != "empty"
-        # What the tag itself said; decay71 shows an override on top of it.
-        tag = (o.get("rfid_data") if o and isinstance(o.get("rfid_data"), dict) else o) or {}
-        rfid_identity = bool(o) and o.get("rfid") == RFID_READ and bool(
-            (tag.get("material") or "") or (tag.get("color") or ""))
+        # Only ``rfid_data`` is what the tag said; the slot's own material and
+        # colour can come from an override or the print job.
+        tag = o.get("rfid_data") if o and o.get("rfid") == RFID_READ else None
+        tag = tag if isinstance(tag, dict) else {}
+        rfid_identity = bool(tag.get("material") or tag.get("color"))
         if occupied and d:
             if rfid_identity:
-                mat_ok = (tag.get("material") or "") == (d.get("material") or "")
-                col_ok = normalize_color(tag.get("color")) == normalize_color(d.get("color"))
+                mat_ok = tag.get("material") in (None, "", d.get("material"))
+                col_ok = not tag.get("color") or (
+                    normalize_color(tag["color"]).upper() == normalize_color(d.get("color")).upper())
                 state = "VERIFIED" if (mat_ok and col_ok) else "CONFLICT"
             else:
                 state = "ASSERTED"
