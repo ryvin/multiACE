@@ -39,10 +39,14 @@ apart) and `tag_radius`. `python build.py 70` re-exports every size with the tag
 each side: its readers sit in the dividers between slots 1 and 2 and between slots 3 and 4, so half
 the slots see the left side and half the right.
 
-**What the ACE itself will read.** Stock gen-1 firmware ignores a blank sticker. It does read stickers
-written in Anycubic's own format, which phone apps can do, so material and colour may work without
-flashing. Not tried on this rig. FilamentHub stores one tag ID per spool, so with two holders link
-only one of them.
+**What the ACE itself will read.** Stock gen-1 firmware reads Anycubic's own tag format only. It ignores
+blank stickers and the OpenSpool tags FilamentHub writes. Do not rewrite an OpenSpool tag in Anycubic's
+format to get around that: both formats use the same memory on the tag, so the U1's readers and
+FilamentHub would lose the data. Community ACE firmware reads OpenSpool. FilamentHub stores one tag ID
+per spool, so with two holders link only one of them.
+
+When a holder moves to another spool, write the new spool's data to the tag in FilamentHub as well.
+Otherwise a reader that uses the data, not the ID, still sees the old filament.
 
 ## Sources
 
