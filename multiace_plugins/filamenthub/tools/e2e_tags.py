@@ -182,6 +182,19 @@ def main() -> None:
         expect(dialog).to_be_hidden()
         assert db["overrides"]["1_1"]["material"] == "PETG"
         page.screenshot(path=str(shots / "tags-phone.png"), full_page=True)
+
+        # Reusable tag: its spool is finished, so it moves to the next one.
+        page.get_by_role("button", name="Find").click()
+        body.get_by_role("button", name="on a different spool").click()
+        body.get_by_label("Filter spools").fill("spare 25")
+        body.get_by_role("button", name="Spare 25").click()
+        expect(body).to_contain_text("#8 and would be removed")
+        page.screenshot(path=str(shots / "tags-move-phone.png"))
+        body.get_by_role("button", name="instead").click()
+        expect(body).to_contain_text("Spare 25")
+        assert json.loads(db["spools"][25]["extra"]["card_uid"]) == "04:aa:aa:aa:aa:aa:01"
+        assert json.loads(db["spools"][8]["extra"]["card_uid"]) == ""
+        page.keyboard.press("Escape")
         overflow = page.evaluate("document.documentElement.scrollWidth - innerWidth")
         assert overflow <= 0, f"page scrolls sideways by {overflow}px"
         assert not errors, errors

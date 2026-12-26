@@ -66,7 +66,8 @@ switches to, so a wrong one feeds the wrong filament.
 
 - **Find by tag**: type or paste a tag ID (any NFC phone app shows it), or press **Scan
   with phone** in Chrome on Android. Scanning needs HTTPS and the page open in its own tab.
-  A known tag offers the slots to put its spool in. An unknown one asks which spool it is on.
+  A known tag offers the slots to put its spool in, or moves to another spool: that is how
+  a removable tag (`hardware/spool-tag-holder/`) is reused. An unknown one asks which spool it is on.
 - **Under a slot**: shown when the ACE itself reports a tag. Stock gen-1 firmware
   (`V1.3.863`) reports Anycubic tags only; any other tag looks like an untagged spool.
 

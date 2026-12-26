@@ -218,17 +218,23 @@ function showFound(uid, spool) {
     compareRow("Spool", spool.color, spoolText(spool)),
     spool.location && el("p", "tag-hint", `Recorded in ${slotLabel(spool.location.ace, spool.location.slot)}`),
     el("p", null, tagSlots.length ? "Put it in:" : "The printer did not answer, so it cannot be placed now."),
-    grid);
+    grid,
+    actionButton("This tag is on a different spool now…", "btn-ghost", () => chooseSpool(uid, spools,
+      "Which spool is it on now?")));
+}
+
+function chooseSpool(uid, list, question) {
+  showTagDialog(`Tag ${prettyUid(uid)}`, el("p", null, question),
+    spoolChooser(list, (s) => linkTag(uid, s, () => findTag(uid))));
 }
 
 async function findTag(text) {
   const res = await jget(`${TAG_API.lookup}?uid=${encodeURIComponent(text)}`);
   if (res.status === "linked") { showFound(res.uid, res.spools[0]); return; }
   const several = res.status === "ambiguous_spools";
-  showTagDialog(`Tag ${prettyUid(res.uid)}`,
-    el("p", null, several ? "Several spools claim this tag. Which one is it?"
-      : "This tag is not linked yet. Which spool is it on?"),
-    spoolChooser(several ? res.spools : spools, (s) => linkTag(res.uid, s, () => findTag(res.uid))));
+  chooseSpool(res.uid, several ? res.spools : spools,
+    several ? "Several spools claim this tag. Which one is it?"
+      : "This tag is not linked yet. Which spool is it on?");
 }
 
 async function runFind(text) {
