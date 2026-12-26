@@ -328,6 +328,10 @@ Unknowns to settle before phase 2 builds on route F:
   learned product codes. `moonraker_url` waits for the feeder station (phase 2).
 - `/tags/link` also refuses (409) to replace a spool's existing different tag without `force`.
 - Freshness (R7) is `rfid == 2`.
+- `/tags/apply` takes `seen_tag`, `seen_label` and `seen_head` (all required) in place of
+  `expect_uid` and the confirm flags, and refuses when the slot differs from any of them. A
+  confirmation given on a stale page therefore cannot replace something the user did not see.
+- `verified` (R5) does not write `tag_uid` back; a later difference is then a conflict, the safe side.
 
 Useful result: read a tag with a phone NFC app, paste or scan the UID in the FilamentHub tab, the
 plugin shows the spool, one tap assigns it to a slot through the existing assign path.

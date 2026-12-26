@@ -128,10 +128,14 @@ function compareRow(name, color, text) {
 
 // Last step before any label is written. Shows what is there now and what will
 // replace it; the server refuses if the printer has changed since.
-function reviewApply(spool, ace, slot, uid, reasons = []) {
+function reviewApply(spool, ace, slot, reasons = [], notice = "") {
   const info = tagSlots.find((t) => t.ace === ace && t.slot === slot) || {};
   const feeds = info.head !== null && info.head !== undefined;
   const notes = reasons.map((r) => el("p", "tag-hint", r));
+  if (notice) notes.unshift(el("p", "tag-warn", notice));
+  if (info.tag && info.spool && info.spool.spool_id !== spool.spool_id) {
+    notes.push(el("p", "tag-warn", `The tag in this slot belongs to another spool: ${spoolText(info.spool)}.`));
+  }
   if (feeds) {
     notes.push(el("p", "tag-warn", `This slot feeds toolhead ${info.head + 1}. ` +
       "Relabelling it also changes what the printer thinks is loaded in that head."));
@@ -139,8 +143,15 @@ function reviewApply(spool, ace, slot, uid, reasons = []) {
   const buttons = el("div", "tag-buttons");
   buttons.append(
     actionButton(info.label ? "Replace label" : "Use this spool", "", async () => {
-      await jpost(TAG_API.apply, { ace, slot, spool_id: spool.spool_id, expect_uid: uid,
-                                   confirm_head: feeds, replace_label: Boolean(info.label) });
+      try {
+        await jpost(TAG_API.apply, { ace, slot, spool_id: spool.spool_id,
+          seen_tag: info.tag ?? null, seen_label: info.label ?? null, seen_head: info.head ?? null });
+      } catch (e) {
+        if (e.status !== 409) throw e;
+        await loadTags();     // show what is there now and ask again
+        reviewApply(spool, ace, slot, [], `${e.message}. Please check again.`);
+        return;
+      }
       $("#tag-dialog").close();
       toast(`${slotLabel(ace, slot)} is now ${spoolText(spool)}`);
       await render();
@@ -153,18 +164,24 @@ function reviewApply(spool, ace, slot, uid, reasons = []) {
 }
 
 async function linkTag(uid, spool, then) {
-  const send = async (force) => {
-    await jpost(TAG_API.link, { uid, spool_id: spool.spool_id, force });
+  const linked = async () => {
     toast(`Tag linked to ${spoolText(spool)}`);
     await render();
     await then();
   };
+  const send = (force) => jpost(TAG_API.link, { uid, spool_id: spool.spool_id, force });
   try {
     await send(false);
   } catch (e) {
+    if (e.status !== 409) throw e;
     showTagDialog("Move this tag?", el("p", "tag-warn", e.message),
-      actionButton(`Link it to #${spool.spool_id} instead`, "btn-danger", () => send(true)));
+      actionButton(`Link it to #${spool.spool_id} instead`, "btn-danger", async () => {
+        await send(true);
+        await linked();
+      }));
+    return;
   }
+  await linked();
 }
 
 function openSlotTag(t) {
@@ -174,7 +191,7 @@ function openSlotTag(t) {
     $("#tag-dialog").close();
     await loadTags();
   });
-  if (t.spool) { reviewApply(t.spool, t.ace, t.slot, t.uid, t.reasons); return; }
+  if (t.spool) { reviewApply(t.spool, t.ace, t.slot, t.reasons); return; }
   const title = `${slotLabel(t.ace, t.slot)}: ${tagName(t)}`;
   const choices = t.candidates.length ? spools.filter((s) => t.candidates.includes(s.spool_id)) : spools;
   if (t.action === "ambiguous" && !t.candidates.length) { showTagDialog(title, ...reasons); return; }
@@ -182,8 +199,8 @@ function openSlotTag(t) {
     t.decoded && el("p", "tag-hint", `The tag says: ${labelText(t.decoded)}`),
     el("p", null, "Which spool is it?"),
     spoolChooser(choices, (s) => (t.uid
-      ? linkTag(t.uid, s, () => reviewApply(s, t.ace, t.slot, t.uid))
-      : reviewApply(s, t.ace, t.slot, null))),
+      ? linkTag(t.uid, s, () => reviewApply(s, t.ace, t.slot))
+      : reviewApply(s, t.ace, t.slot))),
     dismiss);
 }
 
@@ -194,7 +211,7 @@ function showFound(uid, spool) {
   tagSlots.forEach((t) => {
     const b = el("button", "btn btn-ghost", slotLabel(t.ace, t.slot));
     b.type = "button";
-    b.addEventListener("click", () => reviewApply(spool, t.ace, t.slot, null));
+    b.addEventListener("click", () => reviewApply(spool, t.ace, t.slot));
     grid.appendChild(b);
   });
   showTagDialog(`Tag ${prettyUid(uid)}`,

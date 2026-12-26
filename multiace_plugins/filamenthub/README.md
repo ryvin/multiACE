@@ -78,7 +78,7 @@ Which spool a tag belongs to is stored in FilamentHub only (`extra.card_uid`).
 | `GET /tags/slots` | what each slot's tag suggests |
 | `GET /tags/lookup?uid=` | spool(s) carrying a tag |
 | `POST /tags/link` | put a tag on a spool; 409 if either already has another, unless `force` |
-| `POST /tags/apply` | label a slot; 409 if the tag changed, the slot feeds a head, or a different label is there, unless confirmed |
+| `POST /tags/apply` | label a slot; the caller states the tag, label and head it showed the user; 409 if the slot differs |
 | `POST /tags/dismiss` | stop asking about a tag in a slot |
 
 Rules and later phases: `docs/superpowers/plans/2026-12-26-gen1-rfid-plan.md`.

@@ -112,42 +112,83 @@ def test_link_refuses_to_replace_a_spools_other_tag_without_force(client):
     assert not w["hub"].called
 
 
-def apply(client, **kw):
-    return client.post("/tags/apply", json={"ace": 0, "slot": 0, "spool_id": 7, **kw})
+PETG = {"material": "PETG", "brand": "X", "color": "#000000"}
+
+
+def apply(client, **seen):
+    """seen_*: what the review step showed the user."""
+    body = {"ace": 0, "slot": 0, "spool_id": 7, "seen_tag": None, "seen_label": None,
+            "seen_head": None, **seen}
+    return client.post("/tags/apply", json=body)
 
 
 @respx.mock
 def test_apply_labels_and_records(client, cfg):
     w = rig(TAGGED, [raw_spool(7, UID)])
     save_desired(cfg.desired_state_path, "p", {"1_3": {"ace": 1, "slot": 3, "spool_id": 7}})
-    r = apply(client, expect_uid=UID)
+    r = apply(client, seen_tag=UID)
     assert r.status_code == 200, r.text
     assert w["hub"].called and w["label"].called
     d = load_desired(cfg.desired_state_path)
     assert d["0_0"]["tag_uid"] == UID and "1_3" not in d   # a spool is in one place
 
 
+FEEDS = state([slot(0)], heads=[(0, 0, 0)])
+
+
 @respx.mock
-@pytest.mark.parametrize("st,overrides,kw", [
-    (TAGGED, {}, {"expect_uid": UID2}),                               # tag changed
-    (state([slot(0)]), {}, {"expect_uid": UID}),                      # tag gone
-    (state([slot(0, rfid=2, uid=UID)], heads=[(0, 0, 0)]), {}, {"expect_uid": UID}),
-    (TAGGED, {"0_0": {"material": "PETG", "brand": "X", "color": "#000000"}}, {"expect_uid": UID}),
+@pytest.mark.parametrize("st,label,seen", [
+    (TAGGED, None, {"seen_tag": UID2}),                      # another tag now
+    (TAGGED, None, {}),                                      # a tag the user never saw
+    (state([slot(0)]), None, {"seen_tag": UID}),             # tag gone
+    (FEEDS, None, {}),                                       # started feeding a head
+    (state([slot(0)]), None, {"seen_head": 0}),
+    (state([slot(0)]), PETG, {}),                            # labelled meanwhile
+    (state([slot(0)]), PETG, {"seen_label": {**PETG, "color": "#FFFFFF"}}),
+    (state([slot(0)]), None, {"seen_label": PETG}),
 ])
-def test_apply_refusals_write_nothing(client, st, overrides, kw):
-    w = rig(st, [raw_spool(7, UID)], overrides)
-    assert apply(client, **kw).status_code == 409
+def test_apply_refuses_when_the_slot_is_not_what_the_user_saw(client, st, label, seen):
+    w = rig(st, [raw_spool(7, UID)], {"0_0": label} if label else {})
+    assert apply(client, **seen).status_code == 409
     assert not w["hub"].called and not w["label"].called
 
 
 @respx.mock
-def test_apply_with_explicit_confirmation(client):
-    w = rig(state([slot(0)], heads=[(0, 0, 0)]), [raw_spool(7)],
-            {"0_0": {"material": "PETG", "brand": "X", "color": "#000000"}})
-    assert apply(client, confirm_head=True).status_code == 409
-    assert apply(client, replace_label=True).status_code == 409
-    assert apply(client, confirm_head=True, replace_label=True).status_code == 200
+def test_apply_replaces_exactly_what_was_shown(client):
+    w = rig(FEEDS, [raw_spool(7)], {"0_0": PETG})
+    assert apply(client, seen_head=0, seen_label=PETG).status_code == 200
     assert w["label"].call_count == 1
+
+
+@respx.mock
+def test_apply_must_say_what_was_shown(client):
+    rig(TAGGED, [raw_spool(7)])
+    r = client.post("/tags/apply", json={"ace": 0, "slot": 0, "spool_id": 7})
+    assert r.status_code == 422
+
+
+@respx.mock
+def test_link_conflict_names_everything_that_would_be_lost(client):
+    rig(TAGGED, [raw_spool(7, UID2), raw_spool(8, UID)])
+    d = client.post("/tags/link", json={"uid": UID, "spool_id": 7}).json()["detail"]
+    assert "#8" in d and "04:aa:aa:aa:aa:aa:aa" in d
+
+
+@respx.mock
+def test_link_does_not_silently_replace_an_unreadable_tag_value(client):
+    w = rig(TAGGED, [raw_spool(7, "my-note"), raw_spool(8, "VIRT-1A2B3C4D")])
+    assert client.post("/tags/link", json={"uid": UID, "spool_id": 7}).status_code == 409
+    assert not w["hub"].called
+    # A FilamentHub placeholder stands for "no physical tag": replacing it is the point.
+    assert client.post("/tags/link", json={"uid": UID, "spool_id": 8}).status_code == 200
+
+
+@respx.mock
+@pytest.mark.parametrize("overrides", [
+    {"0_0": {"color": 123, "material": 5, "brand": None}}, {"0_0": "x"}, ["x"]])
+def test_malformed_labels_do_not_crash(client, overrides):
+    rig(TAGGED, [raw_spool(7, UID)], overrides)
+    assert client.get("/tags/slots").status_code == 200
 
 
 @respx.mock
@@ -160,14 +201,14 @@ def test_apply_refused_when_printer_state_is_unknown(client):
 @respx.mock
 def test_apply_to_a_slot_that_does_not_exist(client):
     rig(TAGGED, [raw_spool(7)])
-    assert client.post("/tags/apply", json={"ace": 5, "slot": 9, "spool_id": 7}).status_code == 404
+    assert apply(client, ace=5, slot=9).status_code == 404
 
 
 @respx.mock
 def test_apply_learns_product_codes(client, cfg):
     rig(state([slot(0, rfid=2, rfid_data={"sku": "AHPLA-1", "color": "#0000FF"})]), [raw_spool(7)])
     assert client.get("/tags/slots").json()["slots"][0]["action"] == "unknown_tag"
-    assert apply(client).status_code == 200
+    assert apply(client, seen_tag="AHPLA-1").status_code == 200
     assert load_tags(cfg.tags_state_path)["codes"] == {"AHPLA-1": [7]}
     assert client.get("/tags/slots").json()["slots"][0]["action"] == "propose"
 

@@ -37,8 +37,8 @@ class Proposal:
 
 
 def _identity(label: Mapping) -> tuple[str, str, str]:
-    return ((label.get("material") or "").strip().upper(),
-            (label.get("brand") or "").strip().upper(),
+    return (str(label.get("material") or "").strip().upper(),
+            str(label.get("brand") or "").strip().upper(),
             normalize_color(label.get("color")).upper())
 
 
@@ -108,7 +108,7 @@ def _decide(obs: SlotObservation, res: Resolution, *, label: dict | None,
     if not gone:
         return out("ambiguous", "FilamentHub has this spool in another slot that "
                                 "may still hold it.", *notes, **result)
-    if same and moved_from is None and res.status == "linked":            # R5
+    if same and moved_from is None and res.status == "linked" and obs.fresh:  # R5
         return out("verified", *notes, **result)
     return out("propose", *notes, **result)
 

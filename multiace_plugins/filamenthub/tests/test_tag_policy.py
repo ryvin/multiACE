@@ -133,3 +133,9 @@ def test_partial_cascade_is_not_identity():
 def test_dismissed_is_quiet_until_another_tag_appears():
     assert decide(state([tagged()]), [], dismissed={"0_0": UID})[(0, 0)].action == "none"
     assert decide(state([tagged()]), [], dismissed={"0_0": OTHER})[(0, 0)].action == "unknown_tag"
+
+
+def test_stale_read_is_never_verified():
+    st = state([slot(0, rfid=1, uid=UID)])
+    p = decide(st, [spool(7, uid=UID)], overrides={"0_0": LABEL_BLUE})[(0, 0)]
+    assert p.action == "propose" and any("Last known" in r for r in p.reasons)

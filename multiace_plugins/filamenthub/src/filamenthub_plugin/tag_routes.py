@@ -13,14 +13,13 @@ from pydantic import BaseModel, Field
 
 from .config import Config
 from .desired_store import load_desired
-from .mapping import spool_to_override
 from .multiace_client import MultiAceClient
 from .spoolman import SpoolmanClient
 from .tag_observe import SlotObservation, observe_slots
 from .tag_policy import decide_all, labels_match
 from .tag_resolve import resolve, resolve_uid, spools_with_uid
 from .tag_store import load_tags, save_tags, with_code_hint, with_dismissal
-from .tag_uid import is_partial_cascade, normalize_uid
+from .tag_uid import display_uid, is_partial_cascade, normalize_uid
 
 log = logging.getLogger("filamenthub.plugin")
 
@@ -35,9 +34,10 @@ class ApplyReq(BaseModel):
     ace: int = Field(ge=0)
     slot: int = Field(ge=0)
     spool_id: int
-    expect_uid: str | None = None      # the tag the user was looking at
-    confirm_head: bool = False
-    replace_label: bool = False
+    # What the review step showed. Required, so no caller can skip saying it.
+    seen_tag: str | None
+    seen_label: dict | None
+    seen_head: int | None
 
 
 class DismissReq(BaseModel):
@@ -74,7 +74,11 @@ def register_tag_routes(app: FastAPI, cfg: Config,
     async def read_rig() -> _Rig:
         ma = MultiAceClient(cfg.multiace_url)
         try:
-            return _Rig(observe_slots(await ma.get_state()), await ma.list_overrides())
+            overrides = await ma.list_overrides()
+            if not isinstance(overrides, dict):
+                overrides = {}
+            return _Rig(observe_slots(await ma.get_state()),
+                        {k: v for k, v in overrides.items() if isinstance(v, dict)})
         except (httpx.HTTPError, ValueError) as e:
             log.warning("multiACE state read failed: %s", e)
             raise HTTPException(status_code=502, detail="multiACE unreachable") from e
@@ -121,12 +125,16 @@ def register_tag_routes(app: FastAPI, cfg: Config,
             raise HTTPException(status_code=404, detail="spool not found in FilamentHub")
         others = [s["spool_id"] for s in spools_with_uid(uid, spools)
                   if s["spool_id"] != req.spool_id]
-        if others and not req.force:
-            raise HTTPException(status_code=409, detail="This tag belongs to spool "
-                                + ", ".join(f"#{i}" for i in others))
-        if target["card_uid"] not in (None, uid) and not req.force:
-            raise HTTPException(status_code=409, detail=(
-                f"Spool #{req.spool_id} already has a different tag"))
+        losses = []
+        if others:
+            losses.append("This tag is on spool " + ", ".join(f"#{i}" for i in others)
+                          + " and would be removed from it.")
+        if target["card_uid"] not in (None, uid) or target["unreadable_tag"]:
+            old = display_uid(target["card_uid"]) if target["card_uid"] else "unreadable"
+            losses.append(f"Spool #{req.spool_id} already has another tag ({old}), "
+                          "which would be replaced.")
+        if losses and not req.force:
+            raise HTTPException(status_code=409, detail=" ".join(losses))
         try:
             await SpoolmanClient(cfg.filamenthub_url, cfg.printer_id).set_card_uid(
                 req.spool_id, uid, clear_from=others)
@@ -136,28 +144,22 @@ def register_tag_routes(app: FastAPI, cfg: Config,
         return {"ok": True, "uid": uid, "spool_id": req.spool_id, "cleared_from": others}
 
     async def check_apply(req: ApplyReq) -> SlotObservation:
-        """Re-read the printer and refuse anything the user did not agree to.
-        The browser's copy may be minutes old."""
+        """Refuse unless the slot is still exactly what the review step showed.
+        The browser's copy may be hours old."""
         rig = await read_rig()
         obs = next((o for o in rig.observations
                     if (o.ace, o.slot) == (req.ace, req.slot)), None)
         if obs is None:
             raise HTTPException(status_code=404, detail="multiACE reports no such slot")
-        if req.expect_uid is not None and obs.uid != _uid_or_400(req.expect_uid):
-            raise HTTPException(status_code=409, detail="The tag in this slot has changed")
-        if obs.head is not None and not req.confirm_head:
-            raise HTTPException(status_code=409, detail=(
-                f"This slot feeds toolhead {obs.head + 1}; confirm to relabel it"))
         label = rig.overrides.get(f"{req.ace}_{req.slot}")
-        if label and not req.replace_label:
-            spool = next((s for s in await hub_spools()
-                          if s["spool_id"] == req.spool_id), None)
-            if spool is None:
-                raise HTTPException(status_code=404, detail="spool not found in FilamentHub")
-            if not labels_match(label, spool_to_override(
-                    spool, req.ace, req.slot, materials_db=await materials())):
-                raise HTTPException(status_code=409, detail=(
-                    "The slot already has a different label; confirm to replace it"))
+        same_label = (label is None) == (req.seen_label is None) and (
+            label is None or labels_match(label, req.seen_label))
+        changed = [what for what, same in (
+            ("tag", obs.tag_key == req.seen_tag), ("label", same_label),
+            ("toolhead", obs.head == req.seen_head)) if not same]
+        if changed:
+            raise HTTPException(status_code=409, detail=(
+                f"This slot's {' and '.join(changed)} changed since the page was loaded"))
         return obs
 
     @app.post("/tags/apply")

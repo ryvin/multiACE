@@ -183,6 +183,8 @@ class SpoolmanClient:
                 except (ValueError, TypeError, KeyError, AttributeError):
                     pass
             card_uid = _decode_scalar((sp.get("extra") or {}).get("card_uid"))
+            uid = normalize_uid(card_uid)
+            virtual = card_uid.upper().startswith("VIRT-")
             out.append({
                 "spool_id": int(sp["id"]),
                 "name": fil.get("name"),
@@ -191,8 +193,9 @@ class SpoolmanClient:
                 "vendor": vendor,
                 "weight_remaining_g": sp.get("remaining_weight"),
                 "location": location,
-                "card_uid": normalize_uid(card_uid),
-                "virtual_tag": card_uid.upper().startswith("VIRT-"),
+                "card_uid": uid,
+                "virtual_tag": virtual,
+                "unreadable_tag": bool(card_uid.strip()) and uid is None and not virtual,
             })
         return out
 

@@ -22,8 +22,8 @@ _SUBTYPE_FALLBACK_MAX = 32
 MaterialsDb = dict[str, dict[str, list[str]]]
 
 
-def normalize_color(color: str | None) -> str:
-    if not color:
+def normalize_color(color: object) -> str:
+    if not isinstance(color, str):
         return ""
     color = color.strip()
     if color.startswith("#"):

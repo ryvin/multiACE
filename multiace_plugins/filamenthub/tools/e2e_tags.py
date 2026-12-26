@@ -134,6 +134,15 @@ def main() -> None:
         body.get_by_role("button", name="Cancel").click()
         assert db["overrides"]["0_1"]["brand"] == "Sunlu"
 
+        # Relabelled elsewhere while the review is open: refuse, then show it.
+        cell(0, 1).get_by_role("button", name="Review").click()
+        db["overrides"]["0_1"] = {"material": "ABS", "brand": "Changed", "color": "#00FF00"}
+        body.get_by_role("button", name="Replace label").click()
+        expect(body).to_contain_text("label changed")
+        expect(body).to_contain_text("ABS")
+        assert db["overrides"]["0_1"]["brand"] == "Changed"
+        body.get_by_role("button", name="Cancel").click()
+
         # Suggestion for a free slot.
         cell(0, 0).get_by_role("button", name="Review").click()
         body.get_by_role("button", name="Use this spool").click()
@@ -164,6 +173,10 @@ def main() -> None:
         page.get_by_role("button", name="Find").click()
         expect(body).to_contain_text("Jet Black")
         page.screenshot(path=str(shots / "tags-find-phone.png"))
+        body.get_by_role("button", name="ACE 1 · Slot 1").click()
+        expect(body).to_contain_text("belongs to another spool")
+        body.get_by_role("button", name="Cancel").click()
+        page.get_by_role("button", name="Find").click()
         body.get_by_role("button", name="ACE 2 · Slot 2").click()
         body.get_by_role("button", name="Use this spool").click()
         expect(dialog).to_be_hidden()

@@ -48,7 +48,7 @@ async function jpost(url, body) {
     headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   if (!r.ok) {
     const err = await r.json().catch(() => ({}));
-    throw new Error(errorDetail(err, `${url} → ${r.status}`));
+    throw Object.assign(new Error(errorDetail(err, `${url} → ${r.status}`)), { status: r.status });
   }
   return r.json();
 }
