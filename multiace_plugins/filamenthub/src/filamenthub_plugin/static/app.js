@@ -113,7 +113,7 @@ function observedText(o) {
   if (o.state === "empty") return "Printer: empty";
   const bits = [o.material || "unknown material"];
   if (cssColor(o.color)) bits.push(cssColor(o.color));
-  if (o.rfid === 1) bits.push("RFID");
+  if (o.rfid === 2) bits.push("RFID");   // 1 = spool present, no tag read
   return `Printer: ${bits.join(" · ")}`;
 }
 
@@ -192,7 +192,11 @@ function renderGrid(slotsRes) {
     sec.setAttribute("aria-labelledby", h.id);
     sec.appendChild(h);
     const list = el("div", "slots");
-    slots.forEach((r) => list.appendChild(slotCard(r)));
+    slots.forEach((r) => {
+      const cell = el("div", "slot-cell");   // holds the card and its tag row
+      cell.appendChild(slotCard(r));
+      list.appendChild(cell);
+    });
     sec.appendChild(list);
     grid.appendChild(sec);
   });
@@ -204,6 +208,7 @@ async function render() {
     const [slotsRes, inv] = await Promise.all([jget(API.slots), jget(API.spools)]);
     spools = inv.spools || [];
     renderGrid(slotsRes);
+    document.dispatchEvent(new CustomEvent("fh:grid"));
     let msg = `${spools.length} spools in FilamentHub`;
     if (slotsRes.observed_ok === false) {
       msg = `Printer state unavailable — showing expected loadout · ${msg}`;

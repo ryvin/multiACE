@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import logging
 
-import httpx
+
+from .http import http_client
 
 log = logging.getLogger("filamenthub.multiace_client")
 
@@ -23,7 +24,7 @@ class MultiAceClient:
                            brand: str, subtype: str, color: str) -> dict:
         payload = {"ace": ace, "slot": slot, "material": material,
                    "brand": brand, "subtype": subtype, "color": color}
-        async with httpx.AsyncClient(timeout=self._timeout) as c:
+        async with http_client(self._timeout) as c:
             r = await c.post(f"{self._base}/api/slot-override", json=payload)
             r.raise_for_status()
             body = r.json()
@@ -31,7 +32,7 @@ class MultiAceClient:
         return body
 
     async def clear_override(self, ace: int, slot: int) -> dict:
-        async with httpx.AsyncClient(timeout=self._timeout) as c:
+        async with http_client(self._timeout) as c:
             r = await c.delete(f"{self._base}/api/slot-override/{ace}/{slot}")
             r.raise_for_status()
             body = r.json()
@@ -44,7 +45,7 @@ class MultiAceClient:
         the time this runs, so a failure (printer busy, Moonraker down) is
         logged and swallowed; the label still lands on the next refresh."""
         try:
-            async with httpx.AsyncClient(timeout=self._timeout) as c:
+            async with http_client(self._timeout) as c:
                 r = await c.post(f"{self._base}/api/plugin-api/gcode",
                                  json={"script": REFRESH_OVERRIDES_SCRIPT})
                 r.raise_for_status()
@@ -58,7 +59,7 @@ class MultiAceClient:
         """decay71 ``GET /api/materials`` -> its ``db`` field
         (``{material: {vendor: [subtypes]}}``). ``{}`` on any failure."""
         try:
-            async with httpx.AsyncClient(timeout=self._timeout) as c:
+            async with http_client(self._timeout) as c:
                 r = await c.get(f"{self._base}/api/materials")
                 r.raise_for_status()
                 db = r.json().get("db")
@@ -71,7 +72,7 @@ class MultiAceClient:
         return db
 
     async def list_overrides(self) -> dict[str, dict]:
-        async with httpx.AsyncClient(timeout=self._timeout) as c:
+        async with http_client(self._timeout) as c:
             r = await c.get(f"{self._base}/api/slot-override")
             r.raise_for_status()
             return r.json().get("overrides", {})
@@ -80,7 +81,7 @@ class MultiAceClient:
         """decay71's dashboard state. Not ``/api/plugin-api/state``: that alias
         answers 500 on every call in v2.00 (it calls ``get_state()`` without the
         ``request`` argument the function gained); both share one shape."""
-        async with httpx.AsyncClient(timeout=self._timeout) as c:
+        async with http_client(self._timeout) as c:
             r = await c.get(f"{self._base}/api/state")
             r.raise_for_status()
             return r.json()

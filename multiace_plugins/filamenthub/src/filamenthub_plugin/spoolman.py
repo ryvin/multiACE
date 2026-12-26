@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 
 import httpx
 
+from .http import http_client
 from .tag_uid import display_uid, normalize_uid
 
 log = logging.getLogger("filamenthub.spoolman")
@@ -97,7 +98,7 @@ class SpoolmanClient:
         """Returns {ace: {slot: SpoolBinding}} for spools bound to this printer.
         Empty dict on timeout, network error, or non-2xx response."""
         try:
-            async with httpx.AsyncClient(timeout=self._timeout) as client:
+            async with http_client(self._timeout) as client:
                 resp = await client.get(f"{self._base}/api/v1/spool")
         except (httpx.HTTPError, httpx.TimeoutException) as e:
             log.warning("Spoolman unreachable: %s", e)
@@ -153,7 +154,7 @@ class SpoolmanClient:
         need to distinguish "FilamentHub unreachable" from "no spools" should
         pass this."""
         try:
-            async with httpx.AsyncClient(timeout=self._timeout) as client:
+            async with http_client(self._timeout) as client:
                 resp = await client.get(f"{self._base}/api/v1/spool")
                 resp.raise_for_status()
                 spools = resp.json()
@@ -232,7 +233,7 @@ class SpoolmanClient:
         """Make ``uid`` the RFID tag of ``spool_id``. Spools in ``clear_from``
         give up their claim first; if that fails nothing is linked, so a tag
         never ends up on two spools."""
-        async with httpx.AsyncClient(timeout=self._timeout) as client:
+        async with http_client(self._timeout) as client:
             for other in clear_from:
                 await self._patch_card_uid(client, other, "")
             await self._patch_card_uid(client, spool_id, display_uid(uid))
@@ -249,7 +250,7 @@ class SpoolmanClient:
         RFID scan. Returns the {printer, ace, slot} location that was bound
         (the stored copy additionally carries asserted_at/asserted_by)."""
         location = {"printer": self._printer_id, "ace": int(ace), "slot": int(slot)}
-        async with httpx.AsyncClient(timeout=self._timeout) as client:
+        async with http_client(self._timeout) as client:
             await self._set_location(client, spool_id, location)
         return location
 
@@ -271,6 +272,6 @@ class SpoolmanClient:
                        and (spool_id is None or s["spool_id"] == spool_id)), None)
         if target is None:
             return None
-        async with httpx.AsyncClient(timeout=self._timeout) as client:
+        async with http_client(self._timeout) as client:
             await self._set_location(client, target["spool_id"], None)
         return target["spool_id"]

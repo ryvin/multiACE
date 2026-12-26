@@ -16,6 +16,15 @@
     </div>
   </header>
   <p id="status" class="status" role="status" aria-live="polite"></p>
+  <form id="tag-form" class="tag-find">
+    <label for="tag-input">Find by tag</label>
+    <input id="tag-input" class="filter" type="text" autocomplete="off" spellcheck="false"
+           placeholder="04:22:52:51:c8:2a:81">
+    <button class="btn btn-ghost" type="submit">Find</button>
+    <button id="tag-scan" class="btn" type="button" hidden>Scan with phone</button>
+    <a id="tag-scan-window" class="btn btn-ghost" href="./" target="_blank" rel="noopener" hidden>Open in a new tab to scan</a>
+  </form>
+  <p id="tag-note" class="tag-note" role="status" aria-live="polite"></p>
   <section id="disputes" class="disputes" aria-label="Disputed slots" hidden></section>
   <div id="grid" class="aces" aria-label="ACE slots"></div>
 
@@ -55,8 +64,18 @@
     </div>
   </dialog>
 
+  <dialog id="tag-dialog" class="picker" aria-labelledby="tag-title">
+    <div class="picker-head">
+      <h2 id="tag-title">Tag</h2>
+      <button id="tag-close" class="icon-btn" type="button" aria-label="Close">×</button>
+    </div>
+    <div id="tag-body" class="tag-body"></div>
+    <p id="tag-error" class="tag-error" role="alert"></p>
+  </dialog>
+
   <div id="toast" class="toast" role="alert" hidden></div>
 
   <script src="app.js"></script>
+  <script src="tags.js"></script>
 </body>
 </html>

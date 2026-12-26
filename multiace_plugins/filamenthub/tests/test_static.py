@@ -77,3 +77,10 @@ def test_app_js_never_assigns_innerhtml_with_data():
 def test_app_js_converts_to_one_based_labels():
     js = _app_js()
     assert "ACE ${" in js and "+ 1" in js
+
+
+def test_tags_js_uses_relative_endpoints_and_safe_text():
+    js = (STATIC / "tags.js").read_text(encoding="utf-8")
+    assert '"tags/slots"' in js
+    assert not re.search(r'["`]/tags', js)
+    assert set(re.findall(r'innerHTML\s*=\s*(.+?);', js)) == {'""'}

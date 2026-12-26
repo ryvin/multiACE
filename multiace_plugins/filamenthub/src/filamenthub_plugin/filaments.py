@@ -11,8 +11,8 @@ from __future__ import annotations
 import json
 import secrets
 
-import httpx
 
+from .http import http_client
 from .mapping import normalize_color
 
 DEFAULT_TIMEOUT_S = 3.0
@@ -22,7 +22,7 @@ VIRTUAL_UID_PREFIX = "VIRT-"
 
 async def fetch_filaments(base_url: str, timeout_s: float = DEFAULT_TIMEOUT_S) -> list[dict]:
     """Raw Spoolman filament records. Raises ``httpx.HTTPError`` on failure."""
-    async with httpx.AsyncClient(timeout=timeout_s) as client:
+    async with http_client(timeout_s) as client:
         resp = await client.get(f"{base_url.rstrip('/')}/api/v1/filament")
         resp.raise_for_status()
         data = resp.json()
@@ -78,7 +78,7 @@ async def create_spool_from_filament(base_url: str, filament: dict,
             "filamenthub": json.dumps(json.dumps({"schema": 1, "virtual_tag": True})),
         },
     }
-    async with httpx.AsyncClient(timeout=timeout_s) as client:
+    async with http_client(timeout_s) as client:
         resp = await client.post(f"{base_url.rstrip('/')}/api/v1/spool", json=payload)
         resp.raise_for_status()
         return int(resp.json()["id"])

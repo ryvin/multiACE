@@ -12,6 +12,8 @@ import logging
 
 import httpx
 
+from .http import http_client
+
 log = logging.getLogger("filamenthub.ace_state")
 
 # FilamentHub scripts/sentinel/ace_state.py:ACE_STATE_SCHEMA. Schema 2 adds
@@ -48,7 +50,7 @@ class AceStateClient:
 
     async def get_ace_state(self, printer_id: str) -> dict:
         try:
-            async with httpx.AsyncClient(timeout=self._timeout) as c:
+            async with http_client(self._timeout) as c:
                 resp = await c.get(self._url, params={"printer": printer_id})
         except (httpx.HTTPError, httpx.TimeoutException) as e:
             raise AceStateUnreachable(f"FilamentHub ace-state unreachable: {e}") from e

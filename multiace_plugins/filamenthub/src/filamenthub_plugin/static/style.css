@@ -134,3 +134,30 @@ h1 { font-size: 1.15rem; margin: 0; }
 .toast-error { background: #7f1d1d; color: #fee2e2; }
 
 @media (prefers-reduced-motion: reduce) { .slot { transition: none; } .slot:hover { transform: none; } }
+
+/* RFID tags */
+.slot-cell { display: flex; flex-direction: column; min-width: 0; }
+.slot-cell .slot { flex: 1; }
+.tag-row { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-top: 4px; padding: 6px 8px; border-radius: 8px; background: var(--surface);
+  border: 1px solid var(--line); font-size: .8rem; flex-wrap: wrap; }
+.tag-text { overflow-wrap: anywhere; min-width: 0; }
+.tag-verified { color: #86efac; }
+.tag-conflict { border-color: var(--bad); }
+.tag-unknown_tag, .tag-ambiguous { border-color: var(--warn); }
+.btn-small { padding: 6px 10px; min-height: 36px; font-size: .8rem; }
+.tag-find { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.tag-find .filter { width: auto; flex: 1 1 200px; max-width: 320px; margin: 0; }
+.tag-find label { font-weight: 600; }
+.tag-find [hidden] { display: none; }
+.tag-note { color: var(--warn); margin: 0 0 8px; min-height: 1.2em; font-size: .85rem; }
+.tag-body { overflow-y: auto; }
+.tag-compare { display: grid; grid-template-columns: 6em 24px 1fr; gap: 10px;
+  align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.tag-compare .swatch { width: 24px; height: 24px; border-radius: 5px; }
+.tag-compare-name, .tag-hint { color: var(--muted); }
+.tag-warn { border-left: 3px solid var(--warn); padding-left: 10px; }
+.tag-error { color: #fca5a5; margin: 8px 0 0; min-height: 1.2em; }
+.tag-buttons { display: flex; gap: 8px; margin-top: 14px; }
+.tag-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tag-chooser .pick-list { max-height: 45vh; }
